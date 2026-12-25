@@ -1,0 +1,11 @@
+Why does TCP need a third message?
+
+In the usual TCP three-way handshake, the client sends SYN with initial sequence number x. The server sends SYN-ACK with sequence number y and acknowledgement x+1. The client returns ACK with acknowledgement y+1. Each SYN consumes one sequence number. The server needs the last acknowledgement to know that the client received the server's initial sequence number. Just sending SYN-ACK gives the server no confirmation of its receipt.
+
+Flow control and congestion control
+
+Flow control protects the receiver from being overwhelmed. The receiver advertises a receive window, rwnd, based on available buffer space. Congestion control limits pressure on the network using the sender's congestion window, cwnd. The smaller of rwnd and cwnd limits outstanding data. For example, with rwnd of 24 KB and cwnd of 8 KB, up to 8 KB can be in flight.
+
+UDP and TCP
+
+UDP sends datagrams without a connection handshake. It does not guarantee delivery or ordering. TCP provides an ordered byte stream and retransmits missing data. A DNS client commonly uses UDP for a small query to avoid connection setup. It can retry if a response is lost.

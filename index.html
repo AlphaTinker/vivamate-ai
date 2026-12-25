@@ -1,0 +1,501 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VivaMate • Oral practice</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f4ed;color:#142f32;font:17px/1.55 system-ui;margin:auto;padding:4vw 5vw;max-width:920px}
+header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #bacac4;padding-bottom:18px;margin-bottom:42px}
+b{font-size:23px;letter-spacing:-1px}small,label{font-size:14px;font-weight:600;color:#43605e}
+h1,h2{font:normal clamp(32px,5vw,53px)/1.1 Georgia;letter-spacing:-1px;margin:16px 0}h2{font-size:32px}
+section,article{background:white;border:1px solid #d6ded8;border-radius:18px;padding:clamp(18px,4vw,38px);margin:20px 0}
+article{background:#edf6f1}button,input,select,textarea{font:inherit;padding:12px;border:1px solid #9cb3ac;border-radius:10px;max-width:100%;margin:6px 0}
+button{background:#125951;color:white;border:0;cursor:pointer;font-size:15px;font-weight:600;padding:14px 20px}
+button:hover{background:#073731}button:disabled{opacity:.5}button.alt{background:#ddeae6;color:#184a43}
+textarea{width:100%;resize:vertical}#msg{color:#993f24;font-weight:600}p{overflow-wrap:anywhere}meter{width:100%;height:24px}
+
+.actions{display:flex;justify-content:flex-end;border-top:1px solid #bdd6ca;margin-top:22px;padding-top:14px}
+details{overflow-wrap:anywhere}summary{cursor:pointer;color:#125951;font-weight:600}
+
+#input{padding:0;overflow:hidden;box-shadow:0 4px 14px #16393208;border-color:#c9d6ce}
+#input:focus-within{border-color:#50867a}
+#voice,.tools{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+#voice{padding:20px 22px 0}
+#state{font-weight:650;font-size:15px;color:#194940}
+#voice.active #state{color:#aa3126}
+#voice.active #state:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#cc392f;margin-right:10px;box-shadow:0 0 0 4px #fff0ed}
+#clock{font:600 13px system-ui;font-variant-numeric:tabular-nums;color:#506b66}
+#answer{display:block;background:white;border:0;outline:none;resize:vertical;padding:12px 22px;margin:0;line-height:1.65;min-height:128px;border-radius:0;color:#112e30}
+#answer::placeholder{color:#637873}
+.tools{border-top:1px solid #e3ebe6;padding:14px 20px;background:#f9fbf9}
+.tools button:not([hidden]),#play{display:inline-flex;gap:9px;align-items:center;justify-content:center;margin:0;padding:11px 16px;min-height:46px}
+#play{background:transparent;color:#125951;padding:0;min-height:34px}
+#play:hover{text-decoration:underline}
+#record{background:white;border:1px solid #bed2cb;color:#125951}
+#record:hover{background:#ecf5f0}
+#record.on{background:#ad3026;color:white;border-color:transparent}
+#record.on svg{display:none}
+#record.on:before{content:'';width:11px;height:11px;background:white;border-radius:2px}
+#wave:not([hidden]){display:flex;flex:1;align-items:center;gap:3px;height:38px;overflow:hidden;justify-content:space-between}
+#wave i{flex:1;min-width:2px;background:#348578;border-radius:8px;height:4px;transition:height .1s}
+#note:not(:empty){display:block;padding:0 22px 12px}
+@media(max-width:540px){
+.actions button{width:100%}
+.tools{padding:12px;gap:8px}
+.tools button:not([hidden]){font-size:14px;padding:10px;flex:auto}
+#record.on{flex:none}
+#voice{padding:16px 16px 0}
+#answer{padding:10px 16px;font-size:16px}
+#note:not(:empty){padding:0 16px 10px}
+}
+body:has(#landing){max-width:1220px;padding:26px 5vw}
+body:has(#landing) header{margin-bottom:0;padding-bottom:20px}
+body:has(#landing) footer{border-top:1px solid #cbd8d1;padding-top:15px}
+#landing{display:grid;grid-template-columns:1fr 1.18fr;align-items:center;gap:5%;margin:clamp(26px,5vh,64px) auto}
+#landing>*{min-width:0}
+#intro h1{font-size:clamp(42px,4.6vw,66px);line-height:1.03;letter-spacing:-.044em;margin:22px 0}
+#intro em{color:#116658}
+#intro p{max-width:370px;color:#425f5b;margin:0 0 24px;line-height:1.65}
+#intro svg{display:block;width:148px;color:#166e60}
+#powered{display:inline-flex;align-items:center;gap:7px;color:#305952;font-size:13px}
+#powered:before{content:'✦';font-size:19px;color:#b95c2b}
+#setup{background:#fff;border:1px solid #d4ddd6;border-radius:24px;box-shadow:0 10px 32px #193f3510;padding:clamp(20px,2.4vw,34px);display:grid;gap:21px;grid-template-columns:minmax(0,1fr)}
+#setup fieldset{min-width:0;margin:0;border:none;padding:0}
+#setup legend,.heading{font-size:15px;font-weight:680;padding:0;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+#setup .num{font:600 12px system-ui;color:#417266;letter-spacing:.08em}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#setup label{cursor:pointer;position:relative}
+#setup label:has(input[type=radio]){border:1px solid #cfdad4;border-radius:13px;display:block;padding:13px;color:#193a38;transition:background .15s}
+#setup label:has(:checked){background:#ecf6ef;border-color:#126154;box-shadow:inset 0 0 0 1px #126154}
+#setup label:hover,#drop.over{background:#f1f6f2;border-color:#438777}
+.choices input{position:absolute;right:12px;top:15px;accent-color:#126154;width:16px;height:16px;margin:0;padding:0}
+.choices strong{display:flex;align-items:center;gap:7px;padding-right:18px}
+#setup small{display:block;font-size:13px;line-height:1.45;font-weight:450;margin-top:6px}
+#setup svg{width:19px;height:19px;flex:none;color:#186656}
+#setup label:focus-within,#setup button:focus-visible{outline:3px solid #ba762b;outline-offset:3px}
+#drop{border:1.5px dashed #99b4a8;border-radius:13px;background:#fafbf8;display:block;padding:16px 10px;text-align:center;overflow-wrap:anywhere}
+#drop strong{display:flex;justify-content:center;align-items:center;gap:8px;color:#135b51}
+#drop small{margin-top:3px}
+#setup .sr{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0}
+#setup button{margin:0}
+#setup #sample{background:transparent;color:#146253;font-size:13px;padding:8px 0 0;text-decoration:underline;text-underline-offset:3px}
+#setup #sample:disabled{opacity:1;color:#536962;text-decoration:none;cursor:default}
+#setup #problem{color:#a33a22;margin:0;font-size:14px}
+#problem:empty,#availability:empty{display:none}
+#setup .counts{display:flex;gap:8px}
+#setup .counts label{flex:1;text-align:center;padding:8px;font-size:15px}
+#start{width:100%;display:flex;justify-content:center;align-items:center;gap:14px;font-size:16px}
+#setup details{font-size:13px;color:#465f59;margin-top:-8px}
+#setup summary{font-weight:550}
+@media(max-width:840px){
+body:has(#landing){max-width:630px;padding:18px 4vw}
+#landing{display:block;margin:24px auto}
+#intro svg,#intro br{display:none}
+#intro h1{font-size:clamp(33px,7vw,44px);margin:0 0 12px}
+#intro p{margin:0;max-width:none;font-size:15px}
+#powered{margin:6px 0 14px}
+#setup{gap:16px;padding:17px}
+body:has(#landing) header small{font-size:12px}
+}
+@media(max-width:490px){
+body:has(#landing) header small{font-size:11px}
+#setup .choices label{padding:11px 9px}
+#setup .choices svg{display:none}
+.choices input{right:8px;top:14px;width:14px;height:14px}
+#setup .choices strong{font-size:13px}
+#setup small{font-size:12px}
+}
+@media(min-width:340px) and (max-width:840px){#intro br{display:inline}}
+body:not(:has(#landing)){padding:26px clamp(16px,4vw,48px)}
+body:not(:has(#landing)) header{margin-bottom:30px}
+body:not(:has(#landing)) footer{margin-top:24px;border-top:1px solid #ccd9d1;padding-top:10px}
+#app h2,.recap h1{overflow-wrap:anywhere}
+#app #question,.prompt{font:normal clamp(29px,3.4vw,42px)/1.15 Georgia;letter-spacing:-.035em;margin:24px 0 12px}
+.topline,.split,.marks{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.topline,.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#356459}
+.track{display:flex;gap:6px;margin-top:10px}
+.track span{height:5px;flex:1;background:#d5e0da;border-radius:9px}
+.track .done{background:#176558}.track .here{background:#c2773b}
+#first article,#second article,.recap section{background:white;padding:clamp(16px,3vw,26px);box-shadow:0 5px 20px #173a3506}
+.marks b{color:#125951;font:normal 30px Georgia;letter-spacing:-1px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.stats small{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.rail{height:6px;background:#e2ebe6;border-radius:4px;margin-top:7px}
+.rail i{display:block;height:100%;border-radius:4px;background:#237565}
+#app article details,.recap details{font-size:15px;margin-top:12px}
+#app .guidance{margin-top:16px;padding:17px;border-radius:12px;background:#eff6f1}
+.guidance p,.recap p{margin:6px 0 0}
+#app .gap{color:#935121;font-size:15px;font-weight:600}
+.recap h1{font-size:clamp(36px,5vw,50px);letter-spacing:-.04em;margin:8px 0}
+.recap .hero{display:flex;align-items:center;gap:30px;background:#104c45;color:white;border:none;padding:28px}
+.hero small{color:#cbe6da;font-weight:500}
+.ring{width:132px;aspect-ratio:1;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#bfead6 var(--pct),#386b61 0)}
+.ring b{border-radius:50%;width:87%;aspect-ratio:1;display:grid;place-items:center;background:#104c45;font:normal 40px Georgia}
+.hero strong{font-size:22px;display:block}
+.hero p{font-size:15px;color:#e4f5ec}
+.recap .split{flex-wrap:wrap}
+.recap h3{font:normal 26px Georgia;margin:0}
+.recap .sheet{margin-top:14px}
+.recap .row{margin:0;padding:17px 0;border-bottom:1px solid #d8e4dc}
+.recap .row:last-child{border:0;padding-bottom:0}
+.row summary{list-style:none;display:grid;grid-template-columns:24px 1fr auto;gap:10px;color:#193b38}
+.row summary::-webkit-details-marker{display:none}
+.row summary:after{content:'+';grid-area:1/1;color:#176558;font-size:21px;line-height:1}
+.row[open] summary:after{content:'−'}
+.row summary span{grid-column:2}
+.row summary strong{white-space:nowrap;color:#176558}
+.row>small{display:block;margin:4px 0 0 34px}
+.row .guidance{margin-left:34px!important}
+#app .mini{padding:10px 14px;font-size:14px}
+#app .replay{margin-top:18px}
+#app .replay button{margin-right:10px}
+@media(max-width:620px){
+.stats{grid-template-columns:1fr 1fr}
+.recap .hero{gap:16px;padding:18px;flex-wrap:wrap}
+.ring{width:90px}.ring b{font-size:26px}.hero>div:last-child{flex:1;min-width:145px}
+.hero strong{font-size:18px}.hero p{font-size:14px}
+.row summary{grid-template-columns:16px 1fr}.row summary strong{grid-column:2}
+.row>small,.row .guidance{margin-left:0!important}
+body:not(:has(#landing)) header small{font-size:11px}
+}
+.row>summary>small{grid-column:2;font-weight:450;font-size:13px;margin-top:-5px}
+#app .row>summary>small.gap{font-size:13px}
+.sheet .row:first-child{padding-top:0}
+.row .guidance summary{display:list-item;font-size:14px}
+.row .guidance summary:after{content:none}
+</style>
+<header><b>◉ VivaMate</b><small>ORAL PRACTICE　 /　 తెలుగు + English</small></header>
+<main id="app"></main><p id="msg" role="status"></p>
+<footer><small>Practice feedback only • AI can make mistakes</small><button class="alt" id="reset" hidden>Delete session</button></footer>
+<script>
+const $=id=>document.getElementById(id), app=$('app'), msg=$('msg')
+let session,i,attempt,ctx,mic,timer,busy=false
+async function api(url,opts={}){
+ const r=await fetch(url,opts)
+ if(!r.ok){let d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Request failed. Check input and server.')}
+ return url.startsWith('/speak')?r.blob():r.json()
+}
+async function run(fn){
+ if(busy)return
+ busy=true;app.inert=true;$('reset').disabled=true;msg.textContent='Working…'
+ try{await fn();msg.textContent=''}catch(e){msg.textContent=e.message}
+ finally{busy=false;app.inert=false;$('reset').disabled=false}
+}
+function line(el,tag,text){let x=document.createElement(tag);x.textContent=text;el.append(x);return x}
+function home(){
+ $('reset').hidden=true
+ const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
+ const bars=[5,11,19,9,25,41,29,15,7,19,35,53,31,15,23,11,5,13,23,15,7]
+ app.innerHTML=`<div id="landing">
+ <div id="intro"><svg viewBox="0 0 150 60" aria-hidden="true">${bars.map((h,n)=>'<rect x="'+(n*7)+'" y="'+(30-h/2)+'" width="4" height="'+h+'" rx="2" fill="'+(n===11?'#c2783c':'currentColor')+'"/>').join('')}</svg>
+ <h1>Can you explain it <br><em>in your own words?</em></h1>
+ <p>Turn your notes into a practice viva. Answer aloud in Telugu, English or a mix of both.</p>
+ <span id="powered">AI viva powered by Sarvam AI</span></div>
+ <form id="setup">
+ <fieldset><legend><span class="num">01</span>Practice mode</legend>
+ <div class="choices">
+ <label><input type="radio" name="mode" id="ai" value="sarvam"><strong>${icon('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6')}AI viva</strong><small>Voice answers, feedback and follow-up questions</small></label>
+ <label><input type="radio" name="mode" id="local" value="offline" checked><strong>${icon('M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z M12 5v15')}Self-practice</strong><small>Offline fill-in-the-blank exercises in English</small></label>
+ </div><small id="availability" role="status"></small></fieldset>
+ <div><div class="heading"><span class="num">02</span>Study material</div>
+ <label id="drop"><input type="file" class="sr" accept=".pdf,application/pdf" id="pdf">
+ <strong>${icon('M12 16V3 M7 8l5-5 5 5 M3 15v4q0 2 2 2h14q2 0 2-2v-4')}<span id="filename"></span></strong><small id="limit"></small></label>
+ <button id="sample" type="button"></button></div>
+ <fieldset><legend><span class="num">03</span>Number of questions</legend>
+ <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
+ <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
+ <details><summary>How your data is used</summary>Self-practice stays on this computer. AI viva sends selected text, answers and recordings to Sarvam. Automatic drafts send audio recorded so far every 6 seconds, up to 4 extra requests per recording. Charges may apply. Excerpts and feedback stay on this computer until you delete the session. Avoid sensitive notes.</details>
+ </form></div>`
+ const form=$('setup'),drop=$('drop'),pdf=$('pdf'),ai=$('ai'),start=$('start'),problem=$('problem')
+ let chosen=null,configured=null,touched=false
+ function refresh(){
+   const action=ai.checked?'viva':'practice'
+   start.textContent='Start '+(chosen?'':'sample ')+action+' →'
+   start.disabled=ai.checked && configured===false
+   $('availability').textContent=configured===false?'AI viva needs a Sarvam API key in .env. Restart after adding it.':ai.checked?'AI feedback and transcripts use Sarvam credits.':''
+   $('filename').textContent=chosen?chosen.name:'Drop a PDF here or browse'
+   $('limit').textContent=chosen?'Select another PDF to replace it':'Selectable text · Up to 20 pages · 5 MB'
+   $('sample').disabled=!chosen
+   $('sample').textContent=chosen?'Remove PDF and use the TCP sample':'Using the TCP sample until you add a PDF.'
+ }
+ refresh()
+ form.onchange=e=>{if(e.target.name==='mode'){touched=true;refresh()}}
+ api('/status').then(r=>{
+   if(!form.isConnected)return
+   configured=r.configured
+   if(!touched && configured)ai.checked=true
+   refresh()
+ }).catch(()=>{})
+ function select(files){
+   if(!files.length)return
+   const file=files[0]
+   pdf.value=''
+   if(files.length!==1 || !/\.pdf$/i.test(file.name) || !file.size || file.size>5000000){
+     problem.textContent='Choose one non-empty PDF up to 5 MB.';return
+   }
+   problem.textContent='';chosen=file;refresh()
+ }
+ pdf.onchange=()=>select(Array.from(pdf.files))
+ drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
+ drop.ondragleave=()=>drop.classList.remove('over')
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');select(Array.from(e.dataTransfer.files))}
+ $('sample').onclick=()=>{chosen=null;problem.textContent='';refresh()}
+ form.onsubmit=e=>{
+   e.preventDefault()
+   if(start.disabled)return
+   touched=true
+   run(async()=>{
+     const data=new FormData(form)
+     if(chosen)data.append('file',chosen)
+     problem.textContent='';msg.textContent=''
+     start.textContent=ai.checked?'Preparing your viva…':'Preparing questions…'
+     try{session=await api('/start',{method:'POST',body:data})}
+     catch(err){refresh();problem.textContent=err.message;return}
+     i=0;$('reset').hidden=false
+     if(session.mode==='offline')offline();else practice()
+     window.scrollTo(0,0)
+   })
+ }
+}
+function sourceInfo(){
+ line(app,'small',[session.pages+(session.pages===1?' page':' pages')+' processed',...session.warnings].join(' · '))
+}
+function progress(host,index,count,name){
+ const top=line(host,'div','');top.className='topline'
+ line(top,'span',name);line(top,'span','Question '+(index+1)+' of '+count)
+ const track=line(host,'div','');track.className='track';track.setAttribute('aria-hidden','true')
+ for(let n=0;n<count;n++)line(track,'span','').className=n<index?'done':n===index?'here':''
+}
+function fold(parent,title,content){
+ const d=line(parent,'details','');line(d,'summary',title);line(d,'p',content);return d
+}
+function breakdown(parent,g){
+ const stats=line(parent,'div','');stats.className='stats'
+ for(const [label,value,max] of [['Accuracy',g.correct,4],['Coverage',g.complete,3],['Logic',g.clear,2],['Terms',g.terms,1]]){
+   const item=line(stats,'div',''),title=line(item,'small',label)
+   line(title,'strong',value+'/'+max)
+   const rail=line(item,'div','');rail.className='rail';line(rail,'i','').style.width=(100*value/max)+'%'
+ }
+}
+function gap(value){
+ return !value || /^none[. ]*$/i.test(value.trim())?'Review the example and compare it with your answer.':'Review · '+value
+}
+function report(rows){
+ audio?.pause()
+ const total=rows.length*10
+ const first=rows.reduce((sum,r)=>sum+r.scores[0],0)
+ const final=rows.reduce((sum,r)=>sum+r.scores.at(-1),0)
+ const retries=rows.filter(r=>r.scores.length>1).length
+ const percent=x=>Math.round(100*x/total)
+ const delta=percent(final)-percent(first)
+ const order=rows.map((r,n)=>n).filter(n=>rows[n].scores.at(-1)<10).sort((a,b)=>rows[a].scores.at(-1)-rows[b].scores.at(-1))
+ const practiceIds=order.length?order:rows.map((_,n)=>n)
+ app.innerHTML='<div class="recap"><div class="eyebrow">Viva complete</div><h1>Practice report</h1><section class="hero"><div class="ring"><b id="percent"></b></div><div id="totals"></div></section><div class="split"><h3>Question review</h3><button id="again" class="mini"></button></div><section class="sheet"></section><small>Retry scores show progress within this session. Try again later to check recall.</small></div>'
+ $('percent').textContent=percent(final)+'%'
+ $('percent').parentNode.style.setProperty('--pct',percent(final)+'%')
+ line($('totals'),'strong','Final score · '+final+' / '+total)
+ line($('totals'),'p','First attempt · '+first+' / '+total+' ('+percent(first)+'%)')
+ line($('totals'),'small',retries?(delta>0?'+':'')+delta+' percentage point'+(Math.abs(delta)===1?'':'s')+' after '+retries+(retries===1?' retry':' retries'):'All questions answered on the first try')
+ $('again').textContent=order.length?'Practice missed points ('+order.length+') →':'Practice again →'
+ $('again').onclick=()=>review(0)
+ const sheet=app.querySelector('.sheet')
+ rows.forEach((r,n)=>{
+   const d=line(sheet,'details','');d.className='row'
+   const title=line(d,'summary','')
+   line(title,'span',(n+1)+'. '+r.question);line(title,'strong',r.scores.join(' → ')+' / 10')
+   const ok=r.scores.at(-1)===10
+   line(title,'small',ok?(r.scores.length===1?'Full marks on first try':'Full marks after retry'):gap(r.revise)).className=ok?'':'gap'
+   const info=line(d,'div','');info.className='guidance'
+   const history=session.results[n]
+   history.forEach((g,j)=>{
+     line(info,'strong','Attempt '+(j+1)+' · '+g.score+'/10')
+     line(info,'p',g.answer);breakdown(info,g)
+   })
+   const last=history.at(-1)
+   line(info,'strong','Example answer');line(info,'p',last.english)
+   fold(info,'Source · Page '+last.page,last.quote)
+ })
+ function review(k){
+   const n=practiceIds[k],g=session.results[n].at(-1)
+   app.innerHTML='<div class="recap"><div id="reviewStep"></div><h2 class="prompt"></h2><section class="replay"><label for="try">Answer aloud or type a self-check. Your score stays the same.</label><textarea id="try" rows="4"></textarea><button id="show">Reveal example</button><button class="alt" id="back">Back to report</button></section></div>'
+   progress($('reviewStep'),k,practiceIds.length,'Self-check')
+   app.querySelector('h2').textContent=rows[n].question
+   $('back').onclick=()=>report(rows)
+   $('show').onclick=()=>{
+     $('show').remove()
+     const area=app.querySelector('.replay')
+     line(area,'p',g.english);fold(area,'Source · Page '+g.page,g.quote)
+     const next=k+1<practiceIds.length
+     line(area,'button',next?'Next question →':'Finish review →').onclick=()=>next?review(k+1):report(rows)
+   }
+   window.scrollTo(0,0)
+ }
+ window.scrollTo(0,0)
+}
+function offline(){
+ app.innerHTML=''
+ progress(app,i,session.cards.length,'Self-practice')
+ let card=session.cards[i]
+ line(app,'h2',card.question).className='prompt'
+ let area=line(app,'section','')
+ line(area,'label','Explain your answer aloud or write it here.')
+ let answer=line(area,'textarea','');answer.rows=3;answer.setAttribute('aria-label','Your explanation')
+ let reveal=line(area,'button','Reveal source')
+ reveal.onclick=()=>{
+ reveal.remove()
+ let box=line(area,'article','')
+ line(box,'b',card.term+' · Page '+card.page)
+ line(box,'p',card.quote)
+ line(box,'small','Compare your explanation to the original. No AI score was generated.')
+ line(area,'button',i+1<session.cards.length?'Next question →':'Finish self-check').onclick=()=>{
+ if(++i<session.cards.length)offline();else{session=null;home()}
+ window.scrollTo(0,0)}
+ }
+ sourceInfo()
+}
+function practice(){
+ attempt=1
+ app.innerHTML=`<div id="step"></div><h2 id="question"></h2><button id="play" class="alt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Listen to question</button>
+ <div id="first"></div><section id="input">
+ <div id="voice"><label for="answer" id="state" role="status">Your answer</label><span id="clock">28s max</span></div>
+ <textarea id="answer" maxlength="2500" rows="4" placeholder="Type here or record your answer…"></textarea>
+ <small id="note" role="status"></small>
+ <div class="tools">
+ <button id="record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span id="recLabel">Record</span></button>
+ <div hidden id="wave" aria-hidden="true"></div>
+ <button id="grade">Check my answer →</button></div></section><div id="second"></div>`
+ sourceInfo()
+ progress($('step'),i,session.questions.length,'AI viva')
+ session.results??=[];session.results[i]=[]
+ $('question').textContent=session.questions[i]
+ $('play').onclick=()=>run(async()=>{
+ const url=URL.createObjectURL(await api('/speak/'+session.id+'/'+i))
+ audio?.pause();audio=new Audio(url);audio.onended=()=>URL.revokeObjectURL(url);await audio.play()})
+ $('record').onclick=()=>{if(mic)stop();else run(record)}
+ $('grade').onclick=()=>run(async()=>{
+ let text=$('answer').value.trim();if(text.length<3)throw Error('Enter your answer first.')
+ let g=await api('/grade/'+session.id+'/'+i,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,attempt})})
+ let box=line($(attempt===1?'first':'second'),'article','')
+ session.results[i].push({...g,answer:text})
+ const marks=line(box,'div','');marks.className='marks'
+ line(marks,'span','Attempt '+attempt+' of 2').className='eyebrow'
+ line(marks,'b',g.score+' / 10')
+ breakdown(box,g)
+ fold(box,'Your answer',text)
+ if(g.score===10)line(box,'p','Full marks · No revision needed.')
+ else if(attempt===2)line(box,'p',gap(g.missing)).className='gap'
+ if(attempt===1 && g.score<10){
+ const coach=line(box,'div','');coach.className='guidance'
+ line(coach,'small','Follow-up').className='eyebrow';line(coach,'p',g.probe)
+ fold(coach,'Show a hint',g.hint)
+ attempt=2;idleEditor();$('answer').value='';$('grade').textContent='Submit revised answer'
+ $('state').textContent='Second attempt'
+ $('answer').placeholder='Answer the original question again and include the follow-up…'
+ }else{
+ $('input').hidden=true;line(box,'strong','English example');line(box,'p',g.english);let details=line(box,'details','')
+ line(details,'summary','Source · Page '+g.page);line(details,'p',g.quote)
+ let actions=line(box,'div','');actions.className='actions'
+ line(actions,'button',i+1<session.questions.length?'Next question →':'View report →').onclick=()=>run(async()=>{
+ audio?.pause();if(i+1<session.questions.length){i++;practice()}else{
+ report(await api('/report/'+session.id))}
+ window.scrollTo(0,0)})
+ }
+ box.scrollIntoView({behavior:'smooth'})
+ })
+}
+let chunks,node,src,audio,tick,previewTimer,pending
+function wavBody(){
+ let rate=ctx.sampleRate
+ let n=chunks.reduce((a,b)=>a+b.length,0),v=new DataView(new ArrayBuffer(44+n*2))
+ function str(k,s){[...s].forEach((c,j)=>v.setUint8(k+j,c.charCodeAt(0)))}
+ str(0,'RIFF');str(8,'WAVEfmt ');str(36,'data')
+ ;[[4,36+n*2],[16,16],[24,rate],[28,rate*2],[40,n*2]].forEach(([k,x])=>v.setUint32(k,x,true))
+ ;[[20,1],[22,1],[32,2],[34,16]].forEach(([k,x])=>v.setUint16(k,x,true))
+ let k=44;for(let chunk of chunks)for(let x of chunk){v.setInt16(k,Math.max(-1,Math.min(1,x))*32767,true);k+=2}
+ let f=new FormData();f.append('file',new Blob([v],{type:'audio/wav'}),'answer.wav')
+ return f
+}
+let previousAnswer
+function idleEditor(){
+ $('state').textContent='Your answer'
+ $('note').textContent=''
+ $('clock').textContent='28s max'
+ $('recLabel').textContent='Record'
+ $('answer').placeholder='Type here or record your answer…'
+}
+async function preview(){
+ if(!mic || pending || !chunks.length)return
+ const request=pending=new AbortController()
+ try{
+   const r=await api('/listen',{method:'POST',body:wavBody(),signal:request.signal})
+   if(request===pending && r.text?.trim()){
+     const field=$('answer')
+     field.value=r.text
+     field.scrollTop=field.scrollHeight
+   }
+ }catch(e){
+   if(request===pending){
+     clearInterval(previewTimer)
+     $('note').textContent='Still recording. Your transcript will appear when you stop.'
+   }
+ }finally{if(request===pending)pending=null}
+}
+async function record(){
+ audio?.pause()
+ $('state').textContent='Waiting for microphone…'
+ previousAnswer=$('answer').value; $('note').textContent=''
+ try{
+ ctx=new AudioContext({sampleRate:16000});await ctx.resume()
+ mic=await navigator.mediaDevices.getUserMedia({audio:true});src=ctx.createMediaStreamSource(mic)
+ chunks=[];node=ctx.createScriptProcessor(2048,1,1)
+ node.onaudioprocess=e=>{
+   const samples=e.inputBuffer.getChannelData(0)
+   chunks.push(samples.slice())
+   let sum=0
+   for(const x of samples)sum+=x*x
+   const wave=$('wave')
+   const bar=wave.appendChild(wave.firstChild)
+   bar.style.height=(4+Math.min(30,Math.sqrt(sum/samples.length)*330))+'px'
+ }
+ src.connect(node);node.connect(ctx.destination)
+ $('grade').disabled=$('play').disabled=$('grade').hidden=$('answer').readOnly=$('reset').hidden=true
+ $('recLabel').textContent='Stop';$('record').classList.add('on')
+ $('voice').classList.add('active');$('state').textContent='Recording'
+ $('answer').value='';$('answer').placeholder='Your words will appear here…'
+ $('wave').hidden=false;$('wave').innerHTML='<i></i>'.repeat(32)
+ const start=performance.now()
+ const clock=()=>{$('clock').textContent='0:'+String(Math.min(28,Math.floor((performance.now()-start)/1000))).padStart(2,'0')+' / 0:28'}
+ clock();tick=setInterval(clock,250);timer=setTimeout(stop,28000)
+ mic.getAudioTracks()[0].onended=stop
+ previewTimer=setInterval(preview,6000)
+ }catch(e){
+ mic?.getTracks().forEach(t=>t.stop());mic=null;ctx?.close();idleEditor()
+ throw Error('Allow microphone access on localhost or type your answer.')}
+}
+function stop(){
+ if(!mic)return
+ clearTimeout(timer);clearInterval(tick);clearInterval(previewTimer);pending?.abort();pending=null
+ $('grade').disabled=$('play').disabled=$('grade').hidden=$('answer').readOnly=$('reset').hidden=false
+ mic.getTracks().forEach(t=>t.stop());mic=null;node.onaudioprocess=null;node.disconnect();src.disconnect()
+ $('record').classList.remove('on');$('voice').classList.remove('active')
+ $('clock').textContent='';$('wave').hidden=true
+ $('recLabel').textContent='Record';$('state').textContent='Transcribing…'
+ $('note').textContent='';$('answer').placeholder='Finishing your transcript…'
+ const body=wavBody();chunks=[];ctx.close()
+ run(async()=>{
+   msg.textContent=''
+   try{
+     const {text}=await api('/listen',{method:'POST',body})
+     if(!text?.trim())throw Error('No speech detected. Record again or type your answer.')
+     $('answer').value=text;$('answer').scrollTop=0
+     $('state').textContent='Review your answer'
+     $('answer').placeholder='Edit your answer here…'
+   }catch(e){
+     idleEditor()
+     if(previousAnswer || !$('answer').value)$('answer').value=previousAnswer
+     else $('note').textContent='Partial transcript only. Check it before submitting.'
+     throw e
+   }
+ })
+}
+$('reset').onclick=()=>run(async()=>{if(session.id)await api('/session/'+session.id,{method:'DELETE'});audio?.pause();previousAnswer='';session=null;$('reset').hidden=true;home();window.scrollTo(0,0)})
+home()
+</script></html>

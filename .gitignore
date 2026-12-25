@@ -1,0 +1,10 @@
+.env*
+!.env.example
+.venv/
+__pycache__/
+*.db*
+*.pdf
+*.wav
+*.webm
+*.mp4
+.vscode/
