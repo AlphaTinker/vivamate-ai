@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, Form, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 import sarvam
+from languages import LANGUAGES, DEFAULT_LANGUAGE
 
 app = FastAPI(title="VivaMate • local practice")
 DB = "practice.db"
@@ -104,13 +105,19 @@ def parse_questions(raw,pages,count,sources):
             raise ValueError(f"question {index} has an unverified source passage or page")
     return items
 
-def generate(pages,count,sample):
+def generate(pages,count,sample,language=DEFAULT_LANGUAGE):
     sources=passages_for(pages)
     context=[{"source_id":k,"text":v[1]} for k,v in sources.items()]
-    task=f"""Generate exactly {count} different short English viva questions from the supplied passages.
+    task=f"""Generate exactly {count} different short {LANGUAGES[language]} viva questions from the supplied passages.
     Return an object with a questions array. Each question must be fully answerable from ONE passage.
     Use only keys question (8-450 characters), source_id (exact integer from that passage),
-    concepts (2-5 short strings listing the required facts supported by that same passage).
+    concepts (2-5 short strings listing only facts required
+    to answer the exact question).
+    Every required concept must be directly relevant to the question.
+    Do not include other facts merely because they appear in the passage.
+    A complete answer covering the required concepts must deserve full marks.
+    If the source does not explain how something works, do not ask how.
+    Ask what the source actually supports.
     Never return page numbers or quotations.
     Prefer varied passages when possible.
     Write natural, standalone oral examination questions.
@@ -120,6 +127,8 @@ def generate(pages,count,sample):
     or "based on the provided material".
     Ask direct subject-specific questions like a real viva examiner.
     Keep every question fully grounded in its source passage."""
+    task += " Write questions in " + LANGUAGES[language] + ". Keep technical terms where natural."
+    task += " Avoid questions that test substantially the same concepts."
     if sample:
         task+=" First ask what the final TCP ACK confirms about the server's initial sequence number."
     for attempt in range(2):
@@ -143,15 +152,20 @@ def home():
 
 @app.get("/status")
 def status():
-    return {"version":"1.3","configured":bool(os.getenv("SARVAM_API_KEY","").strip())}
+    return {"version":"2.0","configured":bool(os.getenv("SARVAM_API_KEY","").strip())}
 
 @app.post("/start")
 def start(count:int=Form(1,ge=1,le=5), file:UploadFile|None=None,
-          mode:Literal["sarvam","offline"]=Form("sarvam")):
+          mode:Literal["sarvam","offline"]=Form("sarvam"),
+          language:str=Form(DEFAULT_LANGUAGE)):
+    if language not in LANGUAGES:
+        raise HTTPException(422,"Unsupported language.")
     pages,warnings=extract(file)
     if mode=="offline":
         return {"mode":mode,"cards":recall(pages,count),"warnings":warnings,"pages":len(pages)}
-    qs=generate(pages,count,file is None)
+    qs=generate(pages,count,file is None,language)
+    for q in qs:
+        q["language"]=language
     sid = uuid.uuid4().hex
     with closing(database()) as db, db:
         db.execute("INSERT INTO sessions VALUES(?,?,0)",(sid,json.dumps(qs)))
@@ -177,7 +191,10 @@ def question(sid,i):
 @app.get("/speak/{sid}/{i}")
 def speak(sid:str,i:int):
     q=question(sid,i)[2]
-    return Response(sarvam.speak(q["question"]),media_type="audio/wav")
+    return Response(
+        sarvam.speak(q["question"],q.get("language",DEFAULT_LANGUAGE)),
+        media_type="audio/wav"
+    )
 
 class Attempt(BaseModel):
     text:str=Field(min_length=3,max_length=2500)
@@ -193,11 +210,33 @@ class Grade(BaseModel):
     hint:str
     english:str
 
-def assess(task,data):
+def feedback_is_empty(value):
+    import unicodedata
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    normalized = normalized.strip().strip(" .!?-")
+    return normalized in {
+        "", "none", "null", "n/a", "na",
+        "not applicable", "no feedback", "no gap"
+    }
+
+
+def assess(task,data,require_followup=True):
     # Constrain the response format and separately enforce numeric bounds locally.
     properties={name:{"type":field["type"]} for name,field in Grade.model_json_schema()["properties"].items()}
     schema={"type":"object","properties":properties,"required":list(properties),"additionalProperties":False}
-    task += " Return one flat JSON object with exactly these keys: "+", ".join(properties)+". Never use null. If there is no gap, use the string None and give a deeper follow-up."
+    task += " Return one flat JSON object with exactly these keys: "+", ".join(properties)+". Never use null."
+    if require_followup:
+        task += (
+            " For scores below 10, provide meaningful missing, "
+            "probe and hint fields. For full marks use None."
+        )
+    else:
+        task += (
+            " This is the final attempt. Set probe and hint to None. "
+            " Explain any deduction in missing. "
+            " If no specific gap is identified, use None."
+        )
+
     for attempt in range(2):
         try:
             raw=sarvam.ask(task,data,schema=schema if attempt==0 else None)
@@ -212,6 +251,13 @@ def assess(task,data):
                 raw["missing"]="None"
             if isinstance(raw.get("missing"),list) and all(isinstance(i,str) for i in raw["missing"]):
                 raw["missing"]=", ".join(raw["missing"]) or "None"
+        if isinstance(raw, dict) and not require_followup:
+            raw["probe"] = "None"
+            raw["hint"] = "None"
+
+            if not isinstance(raw.get("missing"), str):
+                raw["missing"] = "None"
+
         try:
             grade=Grade.model_validate(raw).model_dump()
         except ValidationError as exc:
@@ -221,8 +267,41 @@ def assess(task,data):
                 task += " Use separate integer scores only. correct: 0 to 4, complete: 0 to 3, clear: 0 to 2, terms: 0 to 1. Never give a total."
         else:
             fields={k for k,v in grade.items() if isinstance(v,str) and not v.strip()}
+            score = sum(
+                grade[k] for k in
+                ("correct", "complete", "clear", "terms")
+            )
+            if score < 10:
+                required = ("missing", "probe", "hint") if require_followup else ("missing",)
+                fields.update(
+                    k for k in required
+                    if feedback_is_empty(grade[k])
+                )
+            if not require_followup:
+                fields.difference_update(("probe", "hint"))
+                grade.update(probe="None", hint="None")
+
+                # Preserve valid scores without inventing a missing concept.
+                if score < 10 and feedback_is_empty(grade["missing"]):
+                    grade["missing"] = (
+                        "The evaluator deducted marks but did not "
+                        "identify a specific gap. Compare your answer "
+                        "with the model answer and source below."
+                    )
+                    fields.discard("missing")
             if not fields:
                 return grade
+            if require_followup:
+                task += (
+                    " For an imperfect score, explain the exact deduction "
+                    "and provide a useful follow-up and hint. "
+                    "Do not use placeholder feedback."
+                )
+            else:
+                task += (
+                    " Provide valid rubric scores and an English model "
+                    "answer. No further follow-up or hint is required."
+                )
         names=", ".join(sorted(fields))
         task += " Regenerate the complete object. Check these fields: "+names
     raise HTTPException(502,"Invalid feedback fields: "+names+". Your answer is still editable. No attempt saved.")
@@ -234,8 +313,12 @@ def is_non_answer(text):
     import unicodedata
 
     normalized = unicodedata.normalize("NFKC", text).casefold()
-    normalized = normalized.replace("?", "'")
-    normalized = re.sub(r"[^\w\s']", " ", normalized)
+    normalized = normalized.replace("\u2019", "'")
+    normalized = "".join(
+        c if unicodedata.category(c)[0] in ("L", "M", "N")
+        or c.isspace() or c == "'" else " "
+        for c in normalized
+    )
     normalized = " ".join(normalized.split())
 
     phrases = {
@@ -262,8 +345,8 @@ def is_non_answer(text):
         "naaku telidu",
         "naaku teliyadhu",
         "naku teliyadhu",
-        "???????",
-        "???? ???????",
+        "\u0c24\u0c46\u0c32\u0c3f\u0c2f\u0c26\u0c41",
+        "\u0c28\u0c3e\u0c15\u0c41 \u0c24\u0c46\u0c32\u0c3f\u0c2f\u0c26\u0c41",
     }
     return normalized in phrases
 
@@ -290,7 +373,18 @@ def grade(sid:str,i:int,a:Attempt):
     task = """Evaluate the student's current answer against the supplied
     source passage, question and required concepts.
 
-    Accept English, Telugu and mixed-language answers equally.
+    QUESTION SCOPE IS THE PRIMARY GRADING BOUNDARY.
+    The source is evidence, not a checklist of everything
+    the student must mention.
+    Required concepts are advisory and must be ignored
+    when they fall outside the original question.
+    Never deduct marks for omitting unrelated source facts.
+    A correct and complete answer to the exact question
+    must receive 10/10 even if other source facts are omitted.
+    Do not require details that the source does not provide.
+
+    Accept all supported Indian languages, English,
+    transliteration and mixed-language answers equally.
     Ignore accent, grammar, spelling, hesitation and language choice.
 
     GRADING RULES:
@@ -313,16 +407,41 @@ def grade(sid:str,i:int,a:Attempt):
     terms: correct technical terminology or equivalent, integer 0-1.
 
     FEEDBACK:
-    missing: identify the most important missing or incorrect concept.
-    probe: ask one short question targeting that gap, answerable
-    entirely from the supplied source passage.
-    hint: provide a short Roman-script Telugu-English clue without
-    revealing the answer.
-    english: provide a concise source-grounded model answer.
+    missing: identify only a missing or incorrect concept
+    necessary to answer the original question.
+    probe: ask one short question addressing that specific gap.
+    Never expand beyond the original question's scope.
+    Do not reveal the missing answer in the follow-up.
+    If the question asks the student to name something,
+    do not include that name in the follow-up or hint.
+    Preserve the original question's intent.
+    Ask the student to supply missing knowledge,
+    rather than supplying that knowledge yourself.
+    Do not reward repetition of facts already stated
+    in the question as independent knowledge.
+    Provide feedback appropriate to the current attempt.
+    hint: provide a short clue in the selected viva language
+    without revealing the answer.
+    english: provide a concise English model answer that
+    answers only the original question.
+
+    All feedback must be natural and standalone.
+    Never refer to a passage, source, supplied text or document
+    in follow-up questions or hints, in any language.
+    When the answer is complete, no follow-up is needed.
 
     Never introduce unsupported facts or unrelated follow-up topics.
     Return only the requested JSON fields."""
 
+    task += " Accept answers in any supported Indian language or mixed language."
+    task += " Write missing, probe and hint in " + LANGUAGES[q.get("language",DEFAULT_LANGUAGE)] + "."
+    task += " Keep the english field as an English model answer."
+    if a.attempt == 2:
+        task += (
+            " This is the final attempt. No further retry is available."
+            " Return None for probe and hint."
+            " Explain any remaining deduction in missing."
+        )
     if is_non_answer(a.text):
         result = non_answer_feedback(q)
     else:
@@ -332,6 +451,7 @@ def grade(sid:str,i:int,a:Attempt):
                 reference={k:x for k,x in q.items() if k!="history"},
                 answer=a.text,
             ),
+            require_followup=(a.attempt == 1),
         )
 
     # Clarity and terminology cannot earn credit independently

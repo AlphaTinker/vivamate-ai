@@ -1,17 +1,47 @@
-# VivaMate AI
+# VivaMate AI v2.0
 
-**Practise a viva in Telugu, English, or both using your own course notes.**
+**Multilingual AI-powered viva practice using your own course notes.**
 
-A student might know how TCP works but struggle to explain the last ACK aloud. VivaMate asks a question in English, accepts a spoken or typed answer, and gives the student a second chance to explain what they missed. The student can then compare their answer with a passage from their notes.
+A student might know how TCP works but struggle to explain the last ACK aloud. VivaMate asks a question in the selected viva language, accepts a spoken or typed answer, and gives the student a second chance to explain what they missed. The student can then compare their answer with a passage from their notes.
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
+
+## What's new in v2.0
+
+- Question generation in 11 languages.
+- Improved semantic answer evaluation.
+- Question-specific grading boundaries.
+- Unicode-aware detection of explicit non-answers.
+- Feedback consistency validation and automatic regeneration.
+- Multilingual question audio configuration.
+- Source-grounded questions and retry-based practice.
+
+## Supported question languages
+
+| Language | Code |
+| --- | --- |
+| English | en-IN |
+| Telugu | te-IN |
+| Hindi | hi-IN |
+| Tamil | ta-IN |
+| Kannada | kn-IN |
+| Malayalam | ml-IN |
+| Bengali | bn-IN |
+| Marathi | mr-IN |
+| Gujarati | gu-IN |
+| Punjabi | pa-IN |
+| Odia | od-IN |
+
+Question generation has been manually exercised in all
+11 languages. Full grading, transcription and speech
+playback validation across every language is ongoing.
 
 ## Try a one-question viva
 
 1. Start the app using the Windows instructions below. For AI practice, configure a Sarvam key.
-2. Leave the PDF field empty to use the included Computer Networks notes. Start an AI session with one question.
+2. Leave the PDF field empty to use the included Computer Networks notes. Select English and start an AI session with one question.
 3. Read or listen to the question about the final ACK in the TCP handshake. Try a partial answer such as “It confirms the server replied.”
-4. If the answer scores below 10, read the follow-up and try again. Explain what the acknowledgement number tells the server. You can switch between Telugu and English.
+4. If the answer scores below 10, read the follow-up and try again. Explain what the acknowledgement number tells the server. You can answer in English, an Indian language, or mixed speech.
 5. Compare the final feedback with the quoted passage and page number. Review the session report, then delete the session.
 
 For a quick check without an API key, use offline practice. It creates English fill-in-the-gap cards locally without AI grading or speech services. You can also try the offline endpoint in the [local API docs](http://127.0.0.1:8000/docs) by setting `mode` to `offline` in `POST /start`.
@@ -56,8 +86,8 @@ The browser interface in `index.html` calls a local FastAPI server. Uvicorn runs
 
 1. **Read the notes.** `documents.py` uses PyMuPDF to extract selectable text. It accepts unencrypted PDFs of 1–20 pages up to 5 MB. Each page contributes up to 3,500 characters. Check extraction warnings for skipped or shortened content. Scanned images require OCR before upload.
 2. **Generate questions.** `main.py` assigns IDs to passages and requests 1–5 questions. The server looks up the selected ID to supply the original excerpt and page number. This prevents the model from rewriting the quotation. It cannot guarantee that the passage answers every question.
-3. **Assess the answer.** The grading prompt asks the model to accept Telugu, English and mixed answers and to ignore accent, hesitation and grammar. The server sums accuracy (4), coverage (3), logical clarity (2) and terminology (1).
-4. **Review and retry.** A first score below 10 unlocks a follow-up and a Telugu-English hint. A perfect score or second attempt reveals the model answer and source. The report lists scores and remaining gaps by question.
+3. **Assess the answer.** The grading prompt asks the model to accept supported Indian languages, English, transliteration and mixed-language answers equally. It evaluates the original question's scope and ignores accent, hesitation and grammar. The server sums accuracy (4), coverage (3), logical clarity (2) and terminology (1).
+4. **Review and retry.** A first score below 10 unlocks a follow-up and hint. Model-generated feedback is requested in the selected language. Invalid placeholder feedback triggers regeneration. A perfect score or second attempt reveals the model answer and source. The report lists scores and remaining gaps by question.
 
 ### Sarvam integrations
 
@@ -67,13 +97,13 @@ The browser interface in `index.html` calls a local FastAPI server. Uvicorn runs
 | --- | --- | --- |
 | Sarvam 105B | `sarvam-105b` | Generates questions, evaluates answers and suggests follow-ups |
 | Saaras | `saaras:v4` | Transcribes spoken answers in code-mixed mode |
-| Bulbul | `bulbul:v3` | Reads English questions aloud using the Indian English voice setting |
+| Bulbul | `bulbul:v3` | Reads questions aloud using the selected language setting |
 
 The recording endpoint accepts WAV audio from 0.3 to 30 seconds, up to 4 MB. Allow microphone access for recording or type the answer instead.
 
 ## Verification
 
-Run the local suite after changes. It covers PDF limits, source matching, malformed model responses, retry handling and session behaviour.
+Run the local suite after changes. It covers PDF limits, source matching, malformed model responses, retry handling, session behaviour, non-answer detection, Unicode handling and feedback consistency.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
@@ -93,10 +123,23 @@ Run on localhost. The app has no authentication or rate limiting. AI mode sends 
 
 SQLite retains session data, including source excerpts and portions of answers. Delete the session before refreshing or closing the page. Refreshing can leave a saved session behind. Deleting `practice.db` with the server stopped removes all local sessions.
 
-Treat scores as practice feedback. The model can overrate repeated answers or ask a follow-up that goes beyond the quoted material.
+Treat scores as practice feedback. Semantic grading remains probabilistic. The model may overrate answers, reveal missing information in a follow-up, or drift beyond the original question. Multilingual speech quality requires further live testing. Some deterministic fallback feedback is not yet localized.
 
 ## Development history and next steps
 
 AI-assisted development began on 24 December 2026, before the hackathon kickoff, adapting an earlier reference project. The initial work included offline recall, PDF warnings, validation, Windows startup and live verification tools.
 
-Next priorities are to test scoring on repeated answers and “I don't know” responses, check that follow-ups can be answered from the cited passage, and evaluate Telugu-English transcription with real recordings.
+### Day 2 - Multilingual evaluation
+
+- Improved grading of partial, irrelevant and repeated answers.
+- Added explicit non-answer detection.
+- Added 11 question language options.
+- Manually exercised question generation in all 11 languages.
+- Added feedback consistency checks and regression tests.
+
+### Next priorities
+
+- Complete multilingual voice and grading validation.
+- Improve follow-up relevance and answer-leakage prevention.
+- Localize deterministic fallback feedback.
+- Prepare a secure public demonstration.

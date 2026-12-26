@@ -42,9 +42,9 @@ def listen(audio):
         raise HTTPException(422,"No speech detected. Record again or type.")
     return text
 
-def speak(question):
+def speak(question, language="en-IN"):
     reply = call("text-to-speech",json=dict(text=question,model="bulbul:v3",
-                       speaker="shubh",language_code="en-IN",output_audio_codec="wav"))
+                       speaker="shubh",language_code=language,output_audio_codec="wav"))
     try:
         return base64.b64decode(reply["audios"][0],validate=True)
     except (KeyError,IndexError,TypeError,ValueError):

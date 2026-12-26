@@ -162,7 +162,7 @@ body:not(:has(#landing)) header small{font-size:11px}
 .row .guidance summary{display:list-item;font-size:14px}
 .row .guidance summary:after{content:none}
 </style>
-<header><b>◉ VivaMate</b><small>ORAL PRACTICE　 /　 తెలుగు + English</small></header>
+<header><b>◉ VivaMate</b><small>ORAL PRACTICE / Multilingual AI</small></header>
 <main id="app"></main><p id="msg" role="status"></p>
 <footer><small>Practice feedback only • AI can make mistakes</small><button class="alt" id="reset" hidden>Delete session</button></footer>
 <script>
@@ -187,7 +187,7 @@ function home(){
  app.innerHTML=`<div id="landing">
  <div id="intro"><svg viewBox="0 0 150 60" aria-hidden="true">${bars.map((h,n)=>'<rect x="'+(n*7)+'" y="'+(30-h/2)+'" width="4" height="'+h+'" rx="2" fill="'+(n===11?'#c2783c':'currentColor')+'"/>').join('')}</svg>
  <h1>Can you explain it <br><em>in your own words?</em></h1>
- <p>Turn your notes into a practice viva. Answer aloud in Telugu, English or a mix of both.</p>
+ <p>Turn your notes into a practice viva. Practice in your preferred Indian language or English.</p>
  <span id="powered">AI viva powered by Sarvam AI</span></div>
  <form id="setup">
  <fieldset><legend><span class="num">01</span>Practice mode</legend>
@@ -199,7 +199,7 @@ function home(){
  <label id="drop"><input type="file" class="sr" accept=".pdf,application/pdf" id="pdf">
  <strong>${icon('M12 16V3 M7 8l5-5 5 5 M3 15v4q0 2 2 2h14q2 0 2-2v-4')}<span id="filename"></span></strong><small id="limit"></small></label>
  <button id="sample" type="button"></button></div>
- <fieldset><legend><span class="num">03</span>Number of questions</legend>
+ <fieldset id="languageField"><legend><span class="num">03</span>Viva language</legend><select name="language" id="language" aria-label="Viva language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>Choose the language for AI questions and voice.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
  <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
  <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
  <details><summary>How your data is used</summary>Self-practice stays on this computer. AI viva sends selected text, answers and recordings to Sarvam. Automatic drafts send audio recorded so far every 6 seconds, up to 4 extra requests per recording. Charges may apply. Excerpts and feedback stay on this computer until you delete the session. Avoid sensitive notes.</details>

@@ -14,11 +14,12 @@ class FeedbackTests(unittest.TestCase):
         print(row["question"])
 
     def test_repair(self):
-        with patch("sarvam.ask",side_effect=[self.quiz,{},dict(self.grade,missing=None,evidence="invented")]) as ask:
+        with patch("sarvam.ask",side_effect=[self.quiz,{},dict(self.grade,missing="Explain what the ACK confirms.",evidence="invented")]) as ask:
             sid=self.c.post("/start").json()["id"]
             r=self.c.post(f"/grade/{sid}/0",json={"text":"ACK confirms receipt","attempt":1})
+            self.assertEqual(r.status_code,200,r.text)
             self.assertEqual(r.json()["evidence"],"ACK confirms receipt")
-            self.assertEqual(r.json()["missing"],"None")
+            self.assertEqual(r.json()["missing"],"Explain what the ACK confirms.")
             self.assertEqual(ask.call_count,3)
             self.assertIn("properties",ask.call_args_list[1].kwargs["schema"])
 
