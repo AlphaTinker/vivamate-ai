@@ -111,7 +111,15 @@ def generate(pages,count,sample):
     Return an object with a questions array. Each question must be fully answerable from ONE passage.
     Use only keys question (8-450 characters), source_id (exact integer from that passage),
     concepts (2-5 short strings listing the required facts supported by that same passage).
-    Never return page numbers or quotations. Prefer varied passages when possible."""
+    Never return page numbers or quotations.
+    Prefer varied passages when possible.
+    Write natural, standalone oral examination questions.
+    The student cannot see the source passage.
+    Never use phrases such as "according to the passage",
+    "as described in the passage", "according to the text",
+    or "based on the provided material".
+    Ask direct subject-specific questions like a real viva examiner.
+    Keep every question fully grounded in its source passage."""
     if sample:
         task+=" First ask what the final TCP ACK confirms about the server's initial sequence number."
     for attempt in range(2):
@@ -219,19 +227,118 @@ def assess(task,data):
         task += " Regenerate the complete object. Check these fields: "+names
     raise HTTPException(502,"Invalid feedback fields: "+names+". Your answer is still editable. No attempt saved.")
 
+
+def is_non_answer(text):
+    """Recognize explicit non-answers without rejecting partial knowledge."""
+    import re
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = normalized.replace("?", "'")
+    normalized = re.sub(r"[^\w\s']", " ", normalized)
+    normalized = " ".join(normalized.split())
+
+    phrases = {
+        "i don't know",
+        "i dont know",
+        "i do not know",
+        "don't know",
+        "dont know",
+        "no idea",
+        "i have no idea",
+        "i am not sure",
+        "not sure",
+        "i don't remember",
+        "i dont remember",
+        "skip",
+        "pass",
+        "sorry i don't know",
+        "sorry i dont know",
+        "teliyadu",
+        "telidu",
+        "naaku teliyadu",
+        "naku teliyadu",
+        "naku telidu",
+        "naaku telidu",
+        "naaku teliyadhu",
+        "naku teliyadhu",
+        "???????",
+        "???? ???????",
+    }
+    return normalized in phrases
+
+
+def non_answer_feedback(q):
+    return {
+        "correct": 0,
+        "complete": 0,
+        "clear": 0,
+        "terms": 0,
+        "missing": "No relevant explanation provided.",
+        "probe": q["question"],
+        "hint": "Question lo unna main concept gurinchi alochinchandi.",
+        "english": q["quote"],
+    }
+
+
 @app.post("/grade/{sid}/{i}")
 def grade(sid:str,i:int,a:Attempt):
     qs,v,q=question(sid,i)
     history=q.setdefault("history",[])
     if (history and history[-1]["score"]==10) or a.attempt!=len(history)+1 or len(a.text.strip())<3:
         raise HTTPException(409,"Check the attempt number and answer.")
-    task="""Evaluate only this answer against the source and concepts. Accept Telugu, English or mixed speech equally.
-    Ignore grammar, accent and hesitation. For unordered lists accept any permutation. Do not ask about order unless explicitly required. Return JSON integer fields correct (technical accuracy 0-4), complete
-    (coverage 0-3), clear (logical clarity 0-2), terms (correct terminology or equivalent 0-1).
-    An irrelevant answer gets zero. String fields: 
-    missing (one gap or the literal string None), probe (one targeted why question in English), hint (one Roman-script Telugu-English
-    clue without giving away the answer), english (a concise model answer in English)."""
-    result=assess(task,dict(reference={k:x for k,x in q.items() if k!="history"},answer=a.text))
+    task = """Evaluate the student's current answer against the supplied
+    source passage, question and required concepts.
+
+    Accept English, Telugu and mixed-language answers equally.
+    Ignore accent, grammar, spelling, hesitation and language choice.
+
+    GRADING RULES:
+    - Evaluate technical meaning, not keyword frequency.
+    - Count each distinct correct concept only once.
+    - Repetition must never increase the score.
+    - Do not infer facts the student did not express.
+    - Unsupported or incorrect claims receive no credit.
+    - If no relevant correct knowledge is demonstrated, all scores
+      must be zero, including clarity and terminology.
+    - Award partial credit for genuinely correct incomplete answers.
+    - Accept equivalent terminology and valid paraphrases.
+    - Accept any order unless the source explicitly requires an order.
+    - Award full marks only for accurate and complete answers.
+
+    RUBRIC:
+    correct: technical accuracy, integer 0-4.
+    complete: coverage of distinct required concepts, integer 0-3.
+    clear: clarity of relevant technical explanation, integer 0-2.
+    terms: correct technical terminology or equivalent, integer 0-1.
+
+    FEEDBACK:
+    missing: identify the most important missing or incorrect concept.
+    probe: ask one short question targeting that gap, answerable
+    entirely from the supplied source passage.
+    hint: provide a short Roman-script Telugu-English clue without
+    revealing the answer.
+    english: provide a concise source-grounded model answer.
+
+    Never introduce unsupported facts or unrelated follow-up topics.
+    Return only the requested JSON fields."""
+
+    if is_non_answer(a.text):
+        result = non_answer_feedback(q)
+    else:
+        result = assess(
+            task,
+            dict(
+                reference={k:x for k,x in q.items() if k!="history"},
+                answer=a.text,
+            ),
+        )
+
+    # Clarity and terminology cannot earn credit independently
+    # when no technically correct knowledge is demonstrated.
+    if result["correct"] == 0:
+        result.update(complete=0, clear=0, terms=0)
+
     # Only display a verbatim excerpt. Never ask the model to reconstruct the answer.
     result["evidence"]=a.text.strip()[:200]
     result["score"]=sum(result[k] for k in ("correct","complete","clear","terms"))
