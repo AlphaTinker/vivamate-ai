@@ -511,8 +511,8 @@ function practice(){
  line(coach,'p',gap(g.missing))
  line(coach,'small','Follow-up').className='eyebrow';line(coach,'p',g.probe)
  fold(coach,'Show a hint',g.hint)
- attempt=2;idleEditor();$('answer').value=text;$('grade').textContent='Submit revised answer'
- $('state').textContent='Revise your full answer to the original question. Recording replaces the text.'
+ attempt=2;idleEditor();$('answer').value='';$('grade').textContent='Submit revised answer'
+ $('state').textContent='Answer the original question again. Your first answer is available above.'
  $('answer').placeholder='Answer the original question again and include the follow-up…'
  }else{
  $('input').hidden=true;example(box,g);let details=line(box,'details','')
