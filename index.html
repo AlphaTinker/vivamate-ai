@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VivaMate AI v2.2 • Oral practice</title>
+<title>VivaMate AI v2.3 • Oral practice</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f4ed;color:#142f32;font:17px/1.55 system-ui;margin:auto;padding:4vw 5vw;max-width:920px}
 header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
@@ -36,15 +36,13 @@ details{overflow-wrap:anywhere}summary{cursor:pointer;color:#125951;font-weight:
 #record.on:before{content:'';width:11px;height:11px;background:white;border-radius:2px}
 #wave:not([hidden]){display:flex;flex:1;align-items:center;gap:3px;height:38px;overflow:hidden;justify-content:space-between}
 #wave i{flex:1;min-width:2px;background:#348578;border-radius:8px;height:4px;transition:height .1s}
-#note:not(:empty){display:block;padding:0 22px 12px}
 @media(max-width:540px){
 .actions button{width:100%}
-.tools{padding:12px;gap:8px}
-.tools button:not([hidden]){font-size:14px;padding:10px;flex:auto}
-#record.on{flex:none}
+.tools{display:grid;grid-template-columns:minmax(0,1fr);padding:12px;gap:8px}
+.tools button:not([hidden]){width:100%;min-height:48px;font-size:16px;padding:10px}
+#wave:not([hidden]){width:100%;min-width:0}
 #voice{padding:16px 16px 0}
 #answer{padding:10px 16px;font-size:16px}
-#note:not(:empty){padding:0 16px 10px}
 }
 body:has(#landing){max-width:1220px;padding:26px 5vw}
 body:has(#landing) header{margin-bottom:0;padding-bottom:20px}
@@ -162,17 +160,38 @@ body:not(:has(#landing)) header small{font-size:11px}
 .row .guidance summary{display:list-item;font-size:14px}
 .row .guidance summary:after{content:none}
 
-#record{background:#125951;color:white;font-size:17px;flex:1}
+#record{background:#125951;color:white;font-size:16px;flex:1}
 #record:hover{background:#073731}
 #grade{background:#ddeae6;color:#184a43}
-#input details,#note{display:block;padding:6px 22px}
-#note:empty{display:none}
 #intro button{width:100%}
 #intro small{display:block;margin:10px 0}
 #inviteBox input{width:100%}
 :focus-visible,#answer:focus-visible{outline:3px solid #b66c27;outline-offset:-3px}
 #app{overflow-wrap:anywhere}
 #msg:not(:empty){position:sticky;bottom:6px;padding:10px;background:#fff7ea;border-radius:10px}
+#clock{white-space:nowrap}
+#voice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+#play{min-height:44px}
+#record svg{flex:none}
+@media(max-width:540px){
+ #app #question,.prompt{font-size:clamp(22px,6vw,28px);line-height:1.4;letter-spacing:normal;margin-bottom:6px}
+ #play{width:100%;background:#ddeae6}
+ #input{margin-top:12px}
+ #state{line-height:1.45}
+ #intro p{line-height:1.45}
+ #intro small{font-size:13px;line-height:1.45}
+ .recap .split{display:grid;grid-template-columns:1fr;gap:8px}
+ .recap .split h3{margin-bottom:0}
+ .recap button,.recap+button{width:100%;min-height:46px}
+ .sheet ul{padding-left:20px}
+}
+@media(max-width:380px){
+ .recap .hero{padding:14px;gap:12px}
+ .hero .ring{width:70px}
+ .hero .ring b{font-size:22px}
+ .hero strong{font-size:16px}
+}
+#setup[hidden]{display:none}
 </style>
 <header><b>◉ VivaMate</b><small>ORAL PRACTICE / Multilingual AI</small></header>
 <main id="app"></main><p id="msg" role="status"></p>
@@ -223,6 +242,15 @@ async function run(fn){
  }
 }
 function line(el,tag,text){let x=document.createElement(tag);x.textContent=text;el.append(x);return x}
+const compact=matchMedia('(max-width:840px)')
+function layoutSetup(){
+ const form=$('setup')
+ if(!form)return
+ form.hidden=compact.matches && form.dataset.open!=='yes'
+ if(compact.matches)$('notes').setAttribute('aria-expanded',String(!form.hidden))
+ else $('notes').removeAttribute('aria-expanded')
+}
+compact.addEventListener('change',layoutSetup)
 function home(){
  invitation='';releaseAudio();$('reset').hidden=true
  const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
@@ -231,11 +259,11 @@ function home(){
  <div id="intro"><svg viewBox="0 0 150 60" aria-hidden="true">${bars.map((h,n)=>'<rect x="'+(n*7)+'" y="'+(30-h/2)+'" width="4" height="'+h+'" rx="2" fill="'+(n===11?'#c2783c':'currentColor')+'"/>').join('')}</svg>
  <h1>Can you explain it <br><em>in your own words?</em></h1>
  <p>Answer AI questions in English, Telugu or a mix. Speak or type in your own words.</p>
- <small>PDFs go to this server. AI sends extracted text, answers and audio to Sarvam. Delete saved feedback and excerpts before leaving. Avoid sensitive material.</small>
+ <small>This server receives PDFs. AI sends text, answers and audio to Sarvam. Avoid sensitive material. Delete your session before leaving.</small>
  <label id="inviteBox" hidden>Demo invitation<input type="password" autocomplete="off" id="invite" maxlength="128"></label>
  <button id="quick" disabled>Try a sample viva</button>
  <small>TCP · 1 English question · No upload</small>
- <button id="notes" class="alt">Practise with my notes</button>
+ <button id="notes" class="alt" aria-controls="setup">Practice with my notes</button>
  <small id="availability" role="status">Checking AI availability…</small>
  <button id="fallback" hidden>Try self-practice · no AI</button></div>
  <form id="setup" autocomplete="off">
@@ -251,13 +279,13 @@ function home(){
  <fieldset id="languageField"><legend><span class="num">03</span>Question language</legend><select name="language" id="language" aria-label="Question language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>For custom questions and voice. Answer in any supported language.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
  <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
  <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
- <details><summary>How your data is used</summary>Both modes send uploaded PDFs to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Live drafts optionally send audio recorded so far every 6 seconds. AI session excerpts, answer snippets and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
+ <details><summary>How your data is used</summary>Both modes send uploaded PDFs to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Audio is sent once when you stop recording. AI session excerpts, answer snippets and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
  </form></div>`
  const form=$('setup'),drop=$('drop'),pdf=$('pdf'),ai=$('ai'),start=$('start'),problem=$('problem')
  let chosen=null,configured=null,locked=false
  function refresh(){
    const action=ai.checked?'viva':'self-practice'
-   start.textContent='Start '+(chosen?'':'sample ')+action+' →'
+   start.textContent='Start '+(chosen?'':'custom ')+action+' →'
    start.disabled=ai.checked && !configured
    if(ai.checked && configured===false)start.textContent='Select self-practice above to start'
    $('quick').disabled=configured===null
@@ -266,7 +294,7 @@ function home(){
    $('languageField').hidden=!ai.checked
    $('languageField').disabled=!ai.checked
    $('fallback').hidden=true
-   $('availability').textContent=configured===null?'Checking AI availability…':configured===false?'AI unavailable. The sample uses self-practice.':ai.checked?'AI uses Sarvam credits. Custom settings apply to the form below.':''
+   $('availability').textContent=configured===null?'Checking AI availability…':configured===false?'AI unavailable. The sample uses self-practice.':ai.checked?'AI uses Sarvam credits.':''
    $('filename').textContent=chosen?chosen.name:'Drop a PDF here or browse'
    $('limit').textContent=chosen?'Select another PDF to replace it':'Selectable text · Up to 20 pages · 5 MB'
    $('sample').disabled=!chosen
@@ -294,7 +322,16 @@ function home(){
  drop.ondragleave=()=>drop.classList.remove('over')
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');select(Array.from(e.dataTransfer.files))}
  $('sample').onclick=()=>{chosen=null;problem.textContent='';refresh()}
- $('notes').onclick=()=>{drop.scrollIntoView({block:'center'});pdf.focus();pdf.click()}
+ layoutSetup()
+ $('notes').onclick=()=>{
+   if(!compact.matches){drop.scrollIntoView({block:'center'});pdf.focus();pdf.click();return}
+   form.dataset.open=form.hidden?'yes':'no'
+   layoutSetup()
+   if(!form.hidden){
+     form.querySelector('input[name=mode]:checked').focus({preventScroll:true})
+     form.scrollIntoView({block:'start'})
+   }
+ }
  $('quick').onclick=()=>begin(true,configured===false)
  $('fallback').onclick=()=>begin(true,true)
  form.onsubmit=e=>{e.preventDefault();if(!start.disabled)begin(false,false)}
@@ -377,7 +414,7 @@ function report(rows){
    const list=line(sheet,'ul','')
    for(const n of order)line(list,'li','Q'+(n+1)+' · '+rows[n].revise)
  }
- line(app,'button','Delete session and start another viva').onclick=()=>$('reset').click()
+ line(app,'button','Delete and start a new viva').onclick=()=>$('reset').click()
  focusHeading()
  rows.forEach((r,n)=>{
    const d=line(sheet,'details','');d.className='row'
@@ -438,10 +475,8 @@ function practice(){
  attempt=1
  app.innerHTML=`<div id="step"></div><h2 id="question"></h2><button id="play" class="alt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Listen to question</button>
  <div id="first"></div><section id="input">
- <div id="voice"><label for="answer" id="state" role="status">Type here or record your answer</label><span id="clock">28s max</span></div>
- <textarea autocomplete="off" id="answer" aria-describedby="note" maxlength="2500" rows="4" placeholder="Type here or record your answer…"></textarea>
- <small id="note" role="status"></small>
- <details><summary>Advanced recording settings</summary><label><input type="checkbox" id="drafts"> Live drafts while recording (up to 4 extra Sarvam requests)</label></details>
+ <div id="voice"><label for="answer" id="state" role="status">Your answer</label><span id="clock">28s max</span></div>
+ <textarea autocomplete="off" id="answer" maxlength="2500" rows="4" placeholder="Type here or record below."></textarea>
  <div class="tools">
  <button id="record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span id="recLabel">Record answer</span></button>
  <div hidden id="wave" aria-hidden="true"></div>
@@ -491,7 +526,7 @@ function practice(){
  box.scrollIntoView({behavior:'instant'})
  })
 }
-let chunks,node,src,audio,tick,previewTimer,pending
+let chunks,node,src,audio,tick
 function wavBody(){
  let rate=ctx.sampleRate
  let n=chunks.reduce((a,b)=>a+b.length,0),v=new DataView(new ArrayBuffer(44+n*2))
@@ -506,32 +541,14 @@ function wavBody(){
 let previousAnswer
 function idleEditor(){
  $('state').textContent='Your answer'
- $('note').textContent=''
  $('clock').textContent='28s max'
  $('recLabel').textContent='Record answer'
- $('answer').placeholder='Type here or record your answer…'
-}
-async function preview(){
- if(!mic || pending || !chunks.length)return
- const request=pending=new AbortController()
- try{
-   const r=await api('/listen',{method:'POST',body:wavBody(),signal:request.signal})
-   if(request===pending && r.text?.trim()){
-     const field=$('answer')
-     field.value=r.text
-     field.scrollTop=field.scrollHeight
-   }
- }catch(e){
-   if(request===pending){
-     clearInterval(previewTimer)
-     $('note').textContent='Still recording. Your transcript will appear when you stop.'
-   }
- }finally{if(request===pending)pending=null}
+ $('answer').placeholder='Type here or record below.'
 }
 async function record(){
  audio?.pause()
  $('state').textContent='Waiting for microphone…'
- previousAnswer=$('answer').value; $('note').textContent=''
+ previousAnswer=$('answer').value
  try{
  ctx=new AudioContext({sampleRate:16000});await ctx.resume()
  mic=await navigator.mediaDevices.getUserMedia({audio:true});src=ctx.createMediaStreamSource(mic)
@@ -549,28 +566,25 @@ async function record(){
  $('grade').disabled=$('play').disabled=$('grade').hidden=$('answer').readOnly=$('reset').hidden=true
  $('recLabel').textContent='Stop';$('record').classList.add('on')
  $('voice').classList.add('active');$('state').textContent='Recording'
- $('answer').value='';$('answer').placeholder='Your words will appear here…'
+ $('answer').value='';$('answer').placeholder='Your transcript will appear after you stop.'
  $('wave').hidden=false;$('wave').innerHTML='<i></i>'.repeat(32)
  const start=performance.now()
  const clock=()=>{$('clock').textContent='0:'+String(Math.min(28,Math.floor((performance.now()-start)/1000))).padStart(2,'0')+' / 0:28'}
  clock();tick=setInterval(clock,250);timer=setTimeout(stop,28000)
  mic.getAudioTracks()[0].onended=stop
- $('drafts').disabled=true
- if($('drafts').checked)previewTimer=setInterval(preview,6000)
  }catch(e){
  mic?.getTracks().forEach(t=>t.stop());mic=null;ctx?.close();idleEditor()
  throw Error('Microphone unavailable. Allow access in browser settings or type your answer.')}
 }
 function stop(){
  if(!mic)return
- clearTimeout(timer);clearInterval(tick);clearInterval(previewTimer);pending?.abort();pending=null
- $('drafts').disabled=false
+ clearTimeout(timer);clearInterval(tick)
  $('grade').disabled=$('play').disabled=$('grade').hidden=$('answer').readOnly=$('reset').hidden=false
  mic.getTracks().forEach(t=>t.stop());mic=null;node.onaudioprocess=null;node.disconnect();src.disconnect()
  $('record').classList.remove('on');$('voice').classList.remove('active')
  $('clock').textContent='';$('wave').hidden=true
  $('recLabel').textContent='Record answer';$('state').textContent='Transcribing…'
- $('note').textContent='';$('answer').placeholder='Finishing your transcript…'
+ $('answer').placeholder='Finishing your transcript…'
  const body=wavBody();chunks=[];ctx.close()
  run(async()=>{
    msg.textContent='Transcribing your answer…'
@@ -583,8 +597,7 @@ function stop(){
      $('answer').placeholder='Edit your answer here…'
    }catch(e){
      idleEditor()
-     if(previousAnswer || !$('answer').value)$('answer').value=previousAnswer
-     else $('note').textContent='Partial transcript only. Check it before submitting.'
+     $('answer').value=previousAnswer
      throw e
    }
  })

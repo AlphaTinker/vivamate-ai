@@ -13,7 +13,7 @@ import sarvam
 from languages import LANGUAGES, DEFAULT_LANGUAGE
 from request_guard import RequestGuard
 
-app = FastAPI(title="VivaMate • local practice", version="2.2")
+app = FastAPI(title="VivaMate • local practice", version="2.3")
 app.add_middleware(RequestGuard)
 
 

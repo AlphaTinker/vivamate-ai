@@ -1,4 +1,4 @@
-# VivaMate AI v2.2
+# VivaMate AI v2.3
 
 **Multilingual AI-powered viva practice using your own course notes.**
 
@@ -6,12 +6,12 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
-## What's new in v2.2
+## What's new in v2.3
 
-- **Try a sample viva** starts one English TCP question, ignoring custom settings and PDFs. **Practise with my notes** opens the PDF picker. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
-- Record up to 28 seconds or type. Review the transcript before submitting. Playback reuses audio in memory per question. Advanced live drafts default to off and may add four transcription requests per recording.
+- **Try a sample viva** starts one English TCP question, ignoring custom settings and PDFs. **Practice with my notes** expands the custom form on narrow screens and opens the PDF picker on desktop. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
+- Record up to 28 seconds or type. Review the transcript before submitting. Playback reuses audio in memory per question. Audio is sent once when recording stops.
 - Edit the full first answer for the retry. Recording replaces the editor text. A correct point appears only when the evaluator finds a verbatim answer fragment and awards accuracy credit. After grading, the example uses the requested language when available with English as fallback. Explicit non-answers can show the original source instead.
-- The report compares first and final scores, including declines. Use the missed-point self-check to practise without changing the score. Retry scores do not establish learning. Language quality, grading, relevance and indirect answer leaks need human review.
+- The report compares first and final scores, including declines. Use the missed-point self-check to practice without changing the score. Retry scores do not establish learning. Language quality, grading, relevance and indirect answer leaks need human review.
 - The browser keeps only the AI session deletion handle in tab storage. Refresh ends the exercise. Delete before closing the tab. Storage restrictions or closing the tab may lose the handle. Deletion does not remove copies processed by providers.
 
 ### Optional invitation for AI
@@ -24,7 +24,7 @@ With REQUIRE_INVITE unset or 0, AI remains open when configured. Any other value
 
 - Public demo limits for uploads, concurrent requests and Sarvam calls, including retries.
 - One-hour public sessions and a deletion option after refreshing the tab.
-- Optional live transcription drafts and a free Render Blueprint with automatic deployments disabled.
+- A free Render Blueprint with automatic deployments disabled.
 - A mocked public-mode smoke test and a Day 3 Stranger Test guide.
 
 ## Multilingual practice features
@@ -140,6 +140,12 @@ For an end-to-end check, play a question, record a Telugu-English answer, inspec
 
 ## Day 3 Stranger Test
 
+A first-time tester flagged the spelling of “Practise” and described the mobile screen as messy, particularly the alignment of Record answer. Desktop looked OK to them. They noticed no performance change.
+
+For v2.3 we switched to American spelling, stacked equal-width recording and submission buttons on phones, reserved space for the timer and removed the live draft option. Android screenshots also showed competing sample buttons. Mobile now opens with one sample action and a separate button for notes and settings. The browser now sends audio only after recording stops. A follow-up on the original phone is still needed to verify the fix. No speed improvement was measured.
+
+### Follow-up procedure
+
 Use a fresh tab and the included sample. Ask someone unfamiliar with VivaMate for permission to record just the app window. Keep the terminal, personal files and other tabs out of the recording.
 
 Give them one task and let them work unaided. “Try one practice viva with the sample notes and tell me what you would improve in your answer.” Observe whether they can start, answer, revise if prompted, find the source and read the report. Note any help you give. Delete the session together afterward.
@@ -156,7 +162,7 @@ The [Blueprint](render.yaml) targets a single free Python web service on `day3/d
 2. After approval, include the guard modules, tests, app changes and Blueprint in the approved Git revision. Check that no secrets, databases, recordings or learner documents are included. Push the reviewed branch only with permission.
 3. In Render, choose **New → Blueprint**, connect `AlphaTinker/vivamate-ai`, select the approved branch and review the root `render.yaml`. If using another branch, change the service's `branch` too. Verify one **Free** instance and no paid resources. Stop if Free is unavailable. Leave automatic deploys off. Review Blueprint sync separately before future infrastructure changes.
 4. Enter `SARVAM_API_KEY` only in Render's secret prompt. The Blueprint uses `sync: false`. For an existing service, set or rotate the secret in its environment settings. Use a dedicated restricted demo key and provider-side spending controls if available. A free host does not include Sarvam credits.
-5. After an approved deploy, check HTTPS, `GET /status` (version 2.2, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
+5. After an approved deploy, check HTTPS, `GET /status` (version 2.3, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
 
 The build installs `requirements.txt`. Uvicorn binds to `0.0.0.0:$PORT` with one worker, a concurrency limit of 12 and a five-second idle keep-alive. Overload can produce 503 even for health probes. Render Free can spin down after 15 idle minutes. Expect a cold start. Restarts, spin-downs and redeployments can erase the ephemeral database and reset all counters.
 
@@ -173,7 +179,7 @@ Official references include [Blueprint fields and secrets](https://render.com/do
 
 ## Privacy and limitations
 
-Use localhost for private testing. There are no user accounts. The optional shared invitation only gates AI requests. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. Live drafts are off by default and can add four audio requests per recording. Use only material you are permitted to share.
+Use localhost for private testing. There are no user accounts. The optional shared invitation only gates AI requests. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. The browser requests one transcript per stopped recording. Use only material you are permitted to share.
 
 SQLite retains session data, including source excerpts and portions of answers. Delete the session before closing the tab. When session storage is available, the tab keeps the session ID so you can delete after a refresh. Progress cannot be resumed. Local sessions have no automatic expiry. Public sessions follow the one-hour policy above.
 
