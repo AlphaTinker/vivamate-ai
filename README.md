@@ -1,4 +1,4 @@
-# VivaMate AI v2.1
+# VivaMate AI v2.2
 
 **Multilingual AI-powered viva practice using your own course notes.**
 
@@ -6,7 +6,21 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
-## What's new in v2.1
+## What's new in v2.2
+
+- **Try a sample viva** starts one English TCP question, ignoring custom settings and PDFs. **Practise with my notes** opens the PDF picker. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
+- Record up to 28 seconds or type. Review the transcript before submitting. Playback reuses audio in memory per question. Advanced live drafts default to off and may add four transcription requests per recording.
+- Edit the full first answer for the retry. Recording replaces the editor text. A correct point appears only when the evaluator finds a verbatim answer fragment and awards accuracy credit. After grading, the example uses the requested language when available with English as fallback. Explicit non-answers can show the original source instead.
+- The report compares first and final scores, including declines. Use the missed-point self-check to practise without changing the score. Retry scores do not establish learning. Language quality, grading, relevance and indirect answer leaks need human review.
+- The browser keeps only the AI session deletion handle in tab storage. Refresh ends the exercise. Delete before closing the tab. Storage restrictions or closing the tab may lose the handle. Deletion does not remove copies processed by providers.
+
+### Optional invitation for AI
+
+For an approved supervised deployment, keep PUBLIC_DEMO=1 and set REQUIRE_INVITE=1 and DEMO_INVITE together in server environment settings before opening access. Use a password manager to generate a unique random 32-character alphanumeric invitation. Keep it separate from the Sarvam key. Share privately only with invited testers over a trusted channel. Rotate after the demo. Use HTTPS outside localhost and disable request-header logging. Never put codes in URLs, screenshots, Git or frontend configuration.
+
+With REQUIRE_INVITE unset or 0, AI remains open when configured. Any other value enables checks. A missing code or one outside 24–128 printable ASCII characters after trimming disables invited AI. Self-practice remains public. The app sends a manually entered code in X-Invite for AI start, listen, speak and grade. Report and deletion still require the opaque session ID alone. This shared code can be copied and reused. It provides no individual allowances or guarantee against spending. Keep the existing request limits and use provider caps if available.
+
+### Existing demo protections
 
 - Public demo limits for uploads, concurrent requests and Sarvam calls, including retries.
 - One-hour public sessions and a deletion option after refreshing the tab.
@@ -51,7 +65,7 @@ playback validation across every language is ongoing.
 4. If the answer scores below 10, read the follow-up and try again. Explain what the acknowledgement number tells the server. You can answer in English, an Indian language, or mixed speech.
 5. Compare the final feedback with the quoted passage and page number. Review the session report, then delete the session.
 
-For a quick check without an API key, use offline practice. It creates English fill-in-the-gap cards locally without AI grading or speech services. You can also try the offline endpoint in the [local API docs](http://127.0.0.1:8000/docs) by setting `mode` to `offline` in `POST /start`.
+For a quick check without an API key, choose Self-practice (no AI). The server creates English fill-in-the-gap cards without AI grading or speech services. You can also try the self-practice endpoint in the [local API docs](http://127.0.0.1:8000/docs) by setting `mode` to `offline` in `POST /start`.
 
 ## Run locally on Windows
 
@@ -74,7 +88,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-Set `SARVAM_API_KEY` in `.env`, save it and run `.\Start.cmd` again. Keep the key out of Git and screenshots. Live requests can consume credits. The status endpoint only checks whether a key is present.
+Set `SARVAM_API_KEY` in `.env`, save it and run `.\Start.cmd` again. Keep the key out of Git and screenshots. Live requests can consume credits. Status checks configuration presence only. It cannot verify credits or connectivity.
 
 ### Manual setup
 
@@ -142,7 +156,7 @@ The [Blueprint](render.yaml) targets a single free Python web service on `day3/d
 2. After approval, include the guard modules, tests, app changes and Blueprint in the approved Git revision. Check that no secrets, databases, recordings or learner documents are included. Push the reviewed branch only with permission.
 3. In Render, choose **New → Blueprint**, connect `AlphaTinker/vivamate-ai`, select the approved branch and review the root `render.yaml`. If using another branch, change the service's `branch` too. Verify one **Free** instance and no paid resources. Stop if Free is unavailable. Leave automatic deploys off. Review Blueprint sync separately before future infrastructure changes.
 4. Enter `SARVAM_API_KEY` only in Render's secret prompt. The Blueprint uses `sync: false`. For an existing service, set or rotate the secret in its environment settings. Use a dedicated restricted demo key and provider-side spending controls if available. A free host does not include Sarvam credits.
-5. After an approved deploy, check HTTPS, `GET /status` (version 2.1 and key presence only), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
+5. After an approved deploy, check HTTPS, `GET /status` (version 2.2, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
 
 The build installs `requirements.txt`. Uvicorn binds to `0.0.0.0:$PORT` with one worker, a concurrency limit of 12 and a five-second idle keep-alive. Overload can produce 503 even for health probes. Render Free can spin down after 15 idle minutes. Expect a cold start. Restarts, spin-downs and redeployments can erase the ephemeral database and reset all counters.
 
@@ -150,7 +164,7 @@ Official references include [Blueprint fields and secrets](https://render.com/do
 
 ### Public-mode safeguards and limits
 
-- Keep `PUBLIC_DEMO=1` on the host. Local mode defaults to 0 and skips the guards. The public SQLite path is `VIVAMATE_DB=/tmp/vivamate.db`. Never point it at learner data.
+- Keep `PUBLIC_DEMO=1` on the host. Local mode defaults to 0 and skips request and usage limits. The invitation flag works independently. The public SQLite path is `VIVAMATE_DB=/tmp/vivamate.db`. Never point it at learner data.
 - `API_DAILY_LIMIT=200` per UTC day, `API_MINUTE_LIMIT=15` per rolling minute and `API_CONCURRENT_LIMIT=3` apply globally within one process. Each outbound attempt counts, including retries, failures, playback and transcription. Zero disables calls. These count requests, not tokens, audio duration or money. Repeated calls or simultaneous submissions can spend the budget. A restart or another worker creates a fresh budget.
 - The app allows 30 requests per rolling minute per observed peer, tracking up to 2,000 peers. GET requests to the homepage and health endpoint are exempt. Uvicorn ignores proxy headers, so people behind the same proxy can share a bucket. Do not trust arbitrary forwarded addresses. Verified proxy configuration or an edge limiter is needed for reliable per-user fairness.
 - Public POST, PUT and PATCH requests share three slots through processing. The request body deadline is 30 seconds. The ceiling is 6,000,000 bytes including multipart overhead, or 32,000 bytes for grading. Existing PDF and WAV limits still apply. PDF extraction is serialized. Compressed PDF expansion and CPU cost can still exhaust a small host.
@@ -159,7 +173,7 @@ Official references include [Blueprint fields and secrets](https://render.com/do
 
 ## Privacy and limitations
 
-Run on localhost. There is no authentication. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. Live drafts are off by default and can add four audio requests per recording. Use only material you are permitted to share.
+Use localhost for private testing. There are no user accounts. The optional shared invitation only gates AI requests. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. Live drafts are off by default and can add four audio requests per recording. Use only material you are permitted to share.
 
 SQLite retains session data, including source excerpts and portions of answers. Delete the session before closing the tab. When session storage is available, the tab keeps the session ID so you can delete after a refresh. Progress cannot be resumed. Local sessions have no automatic expiry. Public sessions follow the one-hour policy above.
 

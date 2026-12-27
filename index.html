@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VivaMate AI v2.1 • Oral practice</title>
+<title>VivaMate AI v2.2 • Oral practice</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f4ed;color:#142f32;font:17px/1.55 system-ui;margin:auto;padding:4vw 5vw;max-width:920px}
 header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
@@ -161,6 +161,18 @@ body:not(:has(#landing)) header small{font-size:11px}
 .sheet .row:first-child{padding-top:0}
 .row .guidance summary{display:list-item;font-size:14px}
 .row .guidance summary:after{content:none}
+
+#record{background:#125951;color:white;font-size:17px;flex:1}
+#record:hover{background:#073731}
+#grade{background:#ddeae6;color:#184a43}
+#input details,#note{display:block;padding:6px 22px}
+#note:empty{display:none}
+#intro button{width:100%}
+#intro small{display:block;margin:10px 0}
+#inviteBox input{width:100%}
+:focus-visible,#answer:focus-visible{outline:3px solid #b66c27;outline-offset:-3px}
+#app{overflow-wrap:anywhere}
+#msg:not(:empty){position:sticky;bottom:6px;padding:10px;background:#fff7ea;border-radius:10px}
 </style>
 <header><b>◉ VivaMate</b><small>ORAL PRACTICE / Multilingual AI</small></header>
 <main id="app"></main><p id="msg" role="status"></p>
@@ -175,63 +187,99 @@ function remember(id){
    else sessionStorage.removeItem('vivaSession')
  }catch{} // Practice still works when browser storage is disabled.
 }
+let invitation=''
+const clips=new Map()
+function releaseAudio(){
+ audio?.pause();audio=null
+ for(const url of clips.values())URL.revokeObjectURL(url)
+ clips.clear()
+}
+window.addEventListener('pagehide',releaseAudio)
 async function api(url,opts={}){
- const r=await fetch(url,opts)
+ if(invitation && /^\/(start|grade|listen|speak)\b/.test(url)){
+   opts.headers={...opts.headers,'X-Invite':invitation}
+   opts.redirect='error'
+ }
+ const r=await fetch(url,opts).catch(()=>{throw Error('Connection failed. Check your network and try again.')})
+ if(r.status===429)throw Error('Demo limit reached. Try later or use self-practice.')
  if(!r.ok){let d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Request failed. Check input and server.')}
  return url.startsWith('/speak')?r.blob():r.json()
 }
+function focusHeading(){
+ const h=app.querySelector('h1,h2')
+ if(!h)return
+ h.tabIndex=-1
+ if(busy)h.dataset.focus=''
+ else h.focus({preventScroll:true})
+}
 async function run(fn){
  if(busy)return
+ const old=document.activeElement
  busy=true;app.inert=true;$('reset').disabled=true;msg.textContent='Working…'
  try{await fn();msg.textContent=''}catch(e){msg.textContent=e.message}
- finally{busy=false;app.inert=false;$('reset').disabled=false}
+ finally{busy=false;app.inert=false;$('reset').disabled=false
+   const target=app.querySelector('[data-focus]') || (old?.isConnected && old!==document.body?old:null)
+   if(target){target.removeAttribute('data-focus');target.focus({preventScroll:true})}
+ }
 }
 function line(el,tag,text){let x=document.createElement(tag);x.textContent=text;el.append(x);return x}
 function home(){
- $('reset').hidden=true
+ invitation='';releaseAudio();$('reset').hidden=true
  const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
  const bars=[5,11,19,9,25,41,29,15,7,19,35,53,31,15,23,11,5,13,23,15,7]
  app.innerHTML=`<div id="landing">
  <div id="intro"><svg viewBox="0 0 150 60" aria-hidden="true">${bars.map((h,n)=>'<rect x="'+(n*7)+'" y="'+(30-h/2)+'" width="4" height="'+h+'" rx="2" fill="'+(n===11?'#c2783c':'currentColor')+'"/>').join('')}</svg>
  <h1>Can you explain it <br><em>in your own words?</em></h1>
- <p>Turn your notes into a practice viva. Practice in your preferred Indian language or English.</p>
- <span id="powered">AI viva powered by Sarvam AI</span></div>
- <form id="setup">
+ <p>Answer AI questions in English, Telugu or a mix. Speak or type in your own words.</p>
+ <small>PDFs go to this server. AI sends extracted text, answers and audio to Sarvam. Delete saved feedback and excerpts before leaving. Avoid sensitive material.</small>
+ <label id="inviteBox" hidden>Demo invitation<input type="password" autocomplete="off" id="invite" maxlength="128"></label>
+ <button id="quick" disabled>Try a sample viva</button>
+ <small>TCP · 1 English question · No upload</small>
+ <button id="notes" class="alt">Practise with my notes</button>
+ <small id="availability" role="status">Checking AI availability…</small>
+ <button id="fallback" hidden>Try self-practice · no AI</button></div>
+ <form id="setup" autocomplete="off">
  <fieldset><legend><span class="num">01</span>Practice mode</legend>
  <div class="choices">
- <label><input type="radio" name="mode" id="ai" value="sarvam"><strong>${icon('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6')}AI viva</strong><small>Voice answers, feedback and follow-up questions</small></label>
- <label><input type="radio" name="mode" id="local" value="offline" checked><strong>${icon('M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z M12 5v15')}Self-practice</strong><small>Offline fill-in-the-blank exercises in English</small></label>
- </div><small id="availability" role="status"></small></fieldset>
+ <label><input type="radio" name="mode" id="ai" value="sarvam" checked><strong>${icon('M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6')}AI viva</strong><small>Voice answers, feedback and follow-up questions</small></label>
+ <label><input type="radio" name="mode" id="local" value="offline"><strong>${icon('M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z M12 5v15')}Self-practice · no AI</strong><small>English fill-in-the-blank exercises</small></label>
+ </div></fieldset>
  <div><div class="heading"><span class="num">02</span>Study material</div>
  <label id="drop"><input type="file" class="sr" accept=".pdf,application/pdf" id="pdf">
  <strong>${icon('M12 16V3 M7 8l5-5 5 5 M3 15v4q0 2 2 2h14q2 0 2-2v-4')}<span id="filename"></span></strong><small id="limit"></small></label>
  <button id="sample" type="button"></button></div>
- <fieldset id="languageField"><legend><span class="num">03</span>Viva language</legend><select name="language" id="language" aria-label="Viva language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>Choose the language for AI questions and voice.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
+ <fieldset id="languageField"><legend><span class="num">03</span>Question language</legend><select name="language" id="language" aria-label="Question language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>For custom questions and voice. Answer in any supported language.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
  <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
  <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
  <details><summary>How your data is used</summary>Both modes send uploaded PDFs to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Live drafts optionally send audio recorded so far every 6 seconds. AI session excerpts, answer snippets and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
  </form></div>`
  const form=$('setup'),drop=$('drop'),pdf=$('pdf'),ai=$('ai'),start=$('start'),problem=$('problem')
- let chosen=null,configured=null,touched=false
+ let chosen=null,configured=null,locked=false
  function refresh(){
-   const action=ai.checked?'viva':'practice'
+   const action=ai.checked?'viva':'self-practice'
    start.textContent='Start '+(chosen?'':'sample ')+action+' →'
-   start.disabled=ai.checked && configured===false
+   start.disabled=ai.checked && !configured
+   if(ai.checked && configured===false)start.textContent='Select self-practice above to start'
+   $('quick').disabled=configured===null
+   $('quick').textContent=ai.checked && configured!==false?'Try a sample viva':'Try a sample self-check · no AI'
+   $('inviteBox').hidden=!locked || !ai.checked || !configured
+   $('languageField').hidden=!ai.checked
    $('languageField').disabled=!ai.checked
-   $('availability').textContent=configured===false?'AI unavailable. Choose Self-practice to try the sample.':ai.checked?'AI uses Sarvam credits. Try one sample question without a PDF.':''
+   $('fallback').hidden=true
+   $('availability').textContent=configured===null?'Checking AI availability…':configured===false?'AI unavailable. The sample uses self-practice.':ai.checked?'AI uses Sarvam credits. Custom settings apply to the form below.':''
    $('filename').textContent=chosen?chosen.name:'Drop a PDF here or browse'
    $('limit').textContent=chosen?'Select another PDF to replace it':'Selectable text · Up to 20 pages · 5 MB'
    $('sample').disabled=!chosen
    $('sample').textContent=chosen?'Remove PDF and use the TCP sample':'Using the TCP sample until you add a PDF.'
  }
  refresh()
- form.onchange=e=>{if(e.target.name==='mode'){touched=true;refresh()}}
+ form.onchange=e=>{if(e.target.name==='mode'){refresh()}}
  api('/status').then(r=>{
    if(!form.isConnected)return
    configured=r.configured
-   if(!touched && configured)ai.checked=true
+   locked=r.invitation
    refresh()
- }).catch(()=>{})
+ }).catch(()=>{if(form.isConnected){configured=false;refresh()}})
  function select(files){
    if(!files.length)return
    const file=files[0]
@@ -246,17 +294,30 @@ function home(){
  drop.ondragleave=()=>drop.classList.remove('over')
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');select(Array.from(e.dataTransfer.files))}
  $('sample').onclick=()=>{chosen=null;problem.textContent='';refresh()}
- form.onsubmit=e=>{
-   e.preventDefault()
-   if(start.disabled)return
-   touched=true
+ $('notes').onclick=()=>{drop.scrollIntoView({block:'center'});pdf.focus();pdf.click()}
+ $('quick').onclick=()=>begin(true,configured===false)
+ $('fallback').onclick=()=>begin(true,true)
+ form.onsubmit=e=>{e.preventDefault();if(!start.disabled)begin(false,false)}
+ function begin(quick,self){
+   const useAI=ai.checked && !self
+   invitation=useAI && locked?$('invite').value.trim():''
+   if(useAI && locked && !/^[ -~]{24,128}$/.test(invitation)){
+     $('availability').textContent='Enter your invitation or try self-practice.'
+     $('fallback').hidden=false;$('invite').focus();return
+   }
    run(async()=>{
      const data=new FormData(form)
-     if(chosen)data.append('file',chosen)
-     problem.textContent='';msg.textContent=''
+     if(self)data.set('mode','offline')
+     if(quick){data.set('count','1');data.set('language','en-IN')}
+     else if(chosen)data.append('file',chosen)
+     problem.textContent='';msg.textContent='Preparing questions…'
      start.textContent=ai.checked?'Preparing your viva…':'Preparing questions…'
      try{session=await api('/start',{method:'POST',body:data})}
-     catch(err){refresh();problem.textContent=err.message;return}
+     catch(err){
+       invitation='';refresh();$('fallback').hidden=!useAI
+       const alert=quick?$('availability'):problem
+       alert.textContent=err.message;alert.scrollIntoView({block:'center'});return
+     }
      if(session.id)remember(session.id)
      i=0;$('reset').hidden=false
      if(session.mode==='offline')offline();else practice()
@@ -287,6 +348,11 @@ function breakdown(parent,g){
 function gap(value){
  return !value || /^none[. ]*$/i.test(value.trim())?'Review the example and compare it with your answer.':'Review · '+value
 }
+function example(host,g){
+ line(host,'strong',g.english===g.quote?'Source excerpt':'Example answer')
+ line(host,'p',g.localized || g.english)
+ if(g.localized)fold(host,'English example',g.english)
+}
 function report(rows){
  audio?.pause()
  const total=rows.length*10
@@ -297,7 +363,7 @@ function report(rows){
  const delta=percent(final)-percent(first)
  const order=rows.map((r,n)=>n).filter(n=>rows[n].scores.at(-1)<10).sort((a,b)=>rows[a].scores.at(-1)-rows[b].scores.at(-1))
  const practiceIds=order.length?order:rows.map((_,n)=>n)
- app.innerHTML='<div class="recap"><div class="eyebrow">Viva complete</div><h1>Practice report</h1><section class="hero"><div class="ring"><b id="percent"></b></div><div id="totals"></div></section><div class="split"><h3>Question review</h3><button id="again" class="mini"></button></div><section class="sheet"></section><small>Retry scores show progress within this session. Try again later to check recall.</small></div>'
+ app.innerHTML='<div class="recap"><div class="eyebrow">Viva complete</div><h1>Practice report</h1><section class="hero"><div class="ring"><b id="percent"></b></div><div id="totals"></div></section><div class="split"><h3>Question review</h3><button id="again" class="mini"></button></div><section class="sheet"></section><small>Retry scores reflect this session only. They do not measure learning. Try again later to check recall.</small></div>'
  $('percent').textContent=percent(final)+'%'
  $('percent').parentNode.style.setProperty('--pct',percent(final)+'%')
  line($('totals'),'strong','Final score · '+final+' / '+total)
@@ -306,6 +372,13 @@ function report(rows){
  $('again').textContent=order.length?'Practice missed points ('+order.length+') →':'Practice again →'
  $('again').onclick=()=>review(0)
  const sheet=app.querySelector('.sheet')
+ if(order.length){
+   line(sheet,'h3','Concepts to revise')
+   const list=line(sheet,'ul','')
+   for(const n of order)line(list,'li','Q'+(n+1)+' · '+rows[n].revise)
+ }
+ line(app,'button','Delete session and start another viva').onclick=()=>$('reset').click()
+ focusHeading()
  rows.forEach((r,n)=>{
    const d=line(sheet,'details','');d.className='row'
    const title=line(d,'summary','')
@@ -319,19 +392,20 @@ function report(rows){
      line(info,'p',g.answer);breakdown(info,g)
    })
    const last=history.at(-1)
-   line(info,'strong','Example answer');line(info,'p',last.english)
+   example(info,last)
    fold(info,'Source · Page '+last.page,last.quote)
  })
  function review(k){
    const n=practiceIds[k],g=session.results[n].at(-1)
-   app.innerHTML='<div class="recap"><div id="reviewStep"></div><h2 class="prompt"></h2><section class="replay"><label for="try">Answer aloud or type a self-check. Your score stays the same.</label><textarea id="try" rows="4"></textarea><button id="show">Reveal example</button><button class="alt" id="back">Back to report</button></section></div>'
+   app.innerHTML='<div class="recap"><div id="reviewStep"></div><h2 class="prompt"></h2><section class="replay"><label for="try">Answer aloud or type a self-check. Your score stays the same.</label><textarea autocomplete="off" id="try" rows="4"></textarea><button id="show">Reveal example</button><button class="alt" id="back">Back to report</button></section></div>'
    progress($('reviewStep'),k,practiceIds.length,'Self-check')
    app.querySelector('h2').textContent=rows[n].question
+   focusHeading()
    $('back').onclick=()=>report(rows)
    $('show').onclick=()=>{
      $('show').remove()
      const area=app.querySelector('.replay')
-     line(area,'p',g.english);fold(area,'Source · Page '+g.page,g.quote)
+     example(area,g);fold(area,'Source · Page '+g.page,g.quote)
      const next=k+1<practiceIds.length
      line(area,'button',next?'Next question →':'Finish review →').onclick=()=>next?review(k+1):report(rows)
    }
@@ -346,7 +420,7 @@ function offline(){
  line(app,'h2',card.question).className='prompt'
  let area=line(app,'section','')
  line(area,'label','Explain your answer aloud or write it here.')
- let answer=line(area,'textarea','');answer.rows=3;answer.setAttribute('aria-label','Your explanation')
+ let answer=line(area,'textarea','');answer.autocomplete='off';answer.rows=3;answer.setAttribute('aria-label','Your explanation')
  let reveal=line(area,'button','Reveal source')
  reveal.onclick=()=>{
  reveal.remove()
@@ -355,52 +429,58 @@ function offline(){
  line(box,'p',card.quote)
  line(box,'small','Compare your explanation to the original. No AI score was generated.')
  line(area,'button',i+1<session.cards.length?'Next question →':'Finish self-check').onclick=()=>{
- if(++i<session.cards.length)offline();else{session=null;home()}
+ if(++i<session.cards.length)offline();else{session=null;home();focusHeading()}
  window.scrollTo(0,0)}
  }
- sourceInfo()
+ sourceInfo();focusHeading()
 }
 function practice(){
  attempt=1
  app.innerHTML=`<div id="step"></div><h2 id="question"></h2><button id="play" class="alt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Listen to question</button>
  <div id="first"></div><section id="input">
- <div id="voice"><label for="answer" id="state" role="status">Your answer</label><span id="clock">28s max</span></div>
- <textarea id="answer" maxlength="2500" rows="4" placeholder="Type here or record your answer…"></textarea>
+ <div id="voice"><label for="answer" id="state" role="status">Type here or record your answer</label><span id="clock">28s max</span></div>
+ <textarea autocomplete="off" id="answer" aria-describedby="note" maxlength="2500" rows="4" placeholder="Type here or record your answer…"></textarea>
  <small id="note" role="status"></small>
- <label><input type="checkbox" id="drafts"> Live drafts while recording (up to 4 extra Sarvam requests)</label>
+ <details><summary>Advanced recording settings</summary><label><input type="checkbox" id="drafts"> Live drafts while recording (up to 4 extra Sarvam requests)</label></details>
  <div class="tools">
- <button id="record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span id="recLabel">Record</span></button>
+ <button id="record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span id="recLabel">Record answer</span></button>
  <div hidden id="wave" aria-hidden="true"></div>
  <button id="grade">Check my answer →</button></div></section><div id="second"></div>`
  sourceInfo()
  progress($('step'),i,session.questions.length,'AI viva')
  session.results??=[];session.results[i]=[]
- $('question').textContent=session.questions[i]
+ $('question').textContent=session.questions[i];focusHeading()
  $('play').onclick=()=>run(async()=>{
- const url=URL.createObjectURL(await api('/speak/'+session.id+'/'+i))
- audio?.pause();audio=new Audio(url);audio.onended=()=>URL.revokeObjectURL(url);await audio.play()})
+ msg.textContent='Loading question audio…'
+ if(!clips.has(i))clips.set(i,URL.createObjectURL(await api('/speak/'+session.id+'/'+i)))
+ const url=clips.get(i)
+ audio?.pause();audio=new Audio(url);await audio.play()})
  $('record').onclick=()=>{if(mic)stop();else run(record)}
  $('grade').onclick=()=>run(async()=>{
  let text=$('answer').value.trim();if(text.length<3)throw Error('Enter your answer first.')
+ msg.textContent='Checking your answer…'
  let g=await api('/grade/'+session.id+'/'+i,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,attempt})})
  let box=line($(attempt===1?'first':'second'),'article','')
  session.results[i].push({...g,answer:text})
  const marks=line(box,'div','');marks.className='marks'
  line(marks,'span','Attempt '+attempt+' of 2').className='eyebrow'
  line(marks,'b',g.score+' / 10')
+ box.tabIndex=-1;box.dataset.focus=''
  breakdown(box,g)
+ if(g.strength)line(box,'p','Correct point · “'+g.strength+'”')
  fold(box,'Your answer',text)
  if(g.score===10)line(box,'p','Full marks · No revision needed.')
  else if(attempt===2)line(box,'p',gap(g.missing)).className='gap'
  if(attempt===1 && g.score<10){
  const coach=line(box,'div','');coach.className='guidance'
+ line(coach,'p',gap(g.missing))
  line(coach,'small','Follow-up').className='eyebrow';line(coach,'p',g.probe)
  fold(coach,'Show a hint',g.hint)
- attempt=2;idleEditor();$('answer').value='';$('grade').textContent='Submit revised answer'
- $('state').textContent='Second attempt'
+ attempt=2;idleEditor();$('answer').value=text;$('grade').textContent='Submit revised answer'
+ $('state').textContent='Revise your full answer to the original question. Recording replaces the text.'
  $('answer').placeholder='Answer the original question again and include the follow-up…'
  }else{
- $('input').hidden=true;line(box,'strong','English example');line(box,'p',g.english);let details=line(box,'details','')
+ $('input').hidden=true;example(box,g);let details=line(box,'details','')
  line(details,'summary','Source · Page '+g.page);line(details,'p',g.quote)
  let actions=line(box,'div','');actions.className='actions'
  line(actions,'button',i+1<session.questions.length?'Next question →':'View report →').onclick=()=>run(async()=>{
@@ -428,7 +508,7 @@ function idleEditor(){
  $('state').textContent='Your answer'
  $('note').textContent=''
  $('clock').textContent='28s max'
- $('recLabel').textContent='Record'
+ $('recLabel').textContent='Record answer'
  $('answer').placeholder='Type here or record your answer…'
 }
 async function preview(){
@@ -479,7 +559,7 @@ async function record(){
  if($('drafts').checked)previewTimer=setInterval(preview,6000)
  }catch(e){
  mic?.getTracks().forEach(t=>t.stop());mic=null;ctx?.close();idleEditor()
- throw Error('Allow microphone access on localhost or type your answer.')}
+ throw Error('Microphone unavailable. Allow access in browser settings or type your answer.')}
 }
 function stop(){
  if(!mic)return
@@ -489,16 +569,17 @@ function stop(){
  mic.getTracks().forEach(t=>t.stop());mic=null;node.onaudioprocess=null;node.disconnect();src.disconnect()
  $('record').classList.remove('on');$('voice').classList.remove('active')
  $('clock').textContent='';$('wave').hidden=true
- $('recLabel').textContent='Record';$('state').textContent='Transcribing…'
+ $('recLabel').textContent='Record answer';$('state').textContent='Transcribing…'
  $('note').textContent='';$('answer').placeholder='Finishing your transcript…'
  const body=wavBody();chunks=[];ctx.close()
  run(async()=>{
-   msg.textContent=''
+   msg.textContent='Transcribing your answer…'
    try{
      const {text}=await api('/listen',{method:'POST',body})
      if(!text?.trim())throw Error('No speech detected. Record again or type your answer.')
      $('answer').value=text;$('answer').scrollTop=0
-     $('state').textContent='Review your answer'
+     $('state').textContent='Review and edit your transcript before submitting.'
+     $('answer').dataset.focus=''
      $('answer').placeholder='Edit your answer here…'
    }catch(e){
      idleEditor()
@@ -514,7 +595,7 @@ $('reset').onclick=()=>run(async()=>{
    await api('/session/'+session.id,{method:'DELETE'})
  }
  remember(null)
- audio?.pause();previousAnswer='';session=null;home();window.scrollTo(0,0)
+ audio?.pause();previousAnswer='';session=null;home();focusHeading();window.scrollTo(0,0)
 })
 function boot(){
  let id

@@ -82,7 +82,7 @@ class PublicSmoke(unittest.TestCase):
         c = self.enterContext(httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False))
         self.assertEqual(c.get("/").status_code, 200)
         self.assertTrue(c.get("/status").json()["configured"])
-        self.assertEqual(c.get("/status").json()["version"], "2.1")
+        self.assertEqual(c.get("/status").json()["version"], "2.2")
         self.assertTrue(c.post("/start", data={"mode": "offline"}).json()["cards"])
         self.post.assert_not_called()
         sid = c.post("/start", data={"language": "te-IN"}).json()["id"]
