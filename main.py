@@ -4,23 +4,44 @@ from pathlib import Path
 from documents import extract, recall
 from typing import Literal
 import os
+import threading
 from fastapi import FastAPI, HTTPException, UploadFile, Form, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 import sarvam
 from languages import LANGUAGES, DEFAULT_LANGUAGE
+from request_guard import RequestGuard
 
-app = FastAPI(title="VivaMate • local practice")
-DB = "practice.db"
+app = FastAPI(title="VivaMate • local practice", version="2.1")
+app.add_middleware(RequestGuard)
+
+
+def public_demo():
+    return os.getenv("PUBLIC_DEMO") == "1"
+
+DB = os.getenv("VIVAMATE_DB", "demo.db" if public_demo() else "practice.db")
+pdf_lock = threading.Lock()
 
 def database():
     db = sqlite3.connect(DB,timeout=8)
     db.execute("CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, data TEXT, version INTEGER)")
+    if public_demo():
+        # Keep legacy/local rows out of the public session namespace.
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS demo_expiry("
+                       "id TEXT PRIMARY KEY, expires INTEGER NOT NULL)")
+            cutoff = db.execute("SELECT unixepoch()").fetchone()[0]
+            db.execute("DELETE FROM sessions WHERE id IN "
+                       "(SELECT id FROM demo_expiry WHERE expires <= ?)", (cutoff,))
+            db.execute("DELETE FROM demo_expiry WHERE expires <= ?", (cutoff,))
     return db
 
 def read(sid):
     with closing(database()) as db:
-        row = db.execute("SELECT data,version FROM sessions WHERE id=?", (sid,)).fetchone()
+        sql = "SELECT data,version FROM sessions WHERE id=?"
+        if public_demo():
+            sql += " AND id IN (SELECT id FROM demo_expiry WHERE expires > unixepoch())"
+        row = db.execute(sql, (sid,)).fetchone()
     if not row:
         raise HTTPException(404,"Session missing. Start again.")
     return json.loads(row[0]),row[1]
@@ -152,7 +173,7 @@ def home():
 
 @app.get("/status")
 def status():
-    return {"version":"2.0","configured":bool(os.getenv("SARVAM_API_KEY","").strip())}
+    return {"version":app.version,"configured":bool(os.getenv("SARVAM_API_KEY","").strip())}
 
 @app.post("/start")
 def start(count:int=Form(1,ge=1,le=5), file:UploadFile|None=None,
@@ -160,7 +181,8 @@ def start(count:int=Form(1,ge=1,le=5), file:UploadFile|None=None,
           language:str=Form(DEFAULT_LANGUAGE)):
     if language not in LANGUAGES:
         raise HTTPException(422,"Unsupported language.")
-    pages,warnings=extract(file)
+    with pdf_lock:
+        pages,warnings=extract(file)
     if mode=="offline":
         return {"mode":mode,"cards":recall(pages,count),"warnings":warnings,"pages":len(pages)}
     qs=generate(pages,count,file is None,language)
@@ -169,6 +191,8 @@ def start(count:int=Form(1,ge=1,le=5), file:UploadFile|None=None,
     sid = uuid.uuid4().hex
     with closing(database()) as db, db:
         db.execute("INSERT INTO sessions VALUES(?,?,0)",(sid,json.dumps(qs)))
+        if public_demo():
+            db.execute("INSERT INTO demo_expiry VALUES(?,unixepoch()+3600)", (sid,))
     return {"mode":mode,"warnings":warnings,"pages":len(pages),"id":sid,"questions":[q["question"] for q in qs]}
 
 @app.post("/listen")
@@ -483,5 +507,9 @@ def report(sid:str):
 @app.delete("/session/{sid}")
 def forget(sid:str):
     with closing(database()) as db, db:
-        db.execute("DELETE FROM sessions WHERE id=?",(sid,))
+        if public_demo():
+            db.execute("DELETE FROM sessions WHERE id=? AND id IN (SELECT id FROM demo_expiry)", (sid,))
+            db.execute("DELETE FROM demo_expiry WHERE id=?", (sid,))
+        else:
+            db.execute("DELETE FROM sessions WHERE id=?",(sid,))
     return {"deleted":True}

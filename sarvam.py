@@ -2,16 +2,18 @@ import os, json, base64
 import httpx
 from dotenv import load_dotenv
 from fastapi import HTTPException
+from usage_guard import api_slot
 
 load_dotenv()
 
 def call(path, **kwargs):
-    key = os.getenv("SARVAM_API_KEY")
+    key = os.getenv("SARVAM_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "Set SARVAM_API_KEY in .env and restart.")
     try:
-        r = httpx.post("https://api.sarvam.ai/" + path,
-                       headers={"api-subscription-key": key}, timeout=75, **kwargs)
+        with api_slot():
+            r = httpx.post("https://api.sarvam.ai/" + path,
+                           headers={"api-subscription-key": key}, timeout=75, **kwargs)
         r.raise_for_status()
         return r.json()
     except httpx.HTTPStatusError as e:

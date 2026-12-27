@@ -1,4 +1,4 @@
-# VivaMate AI v2.0
+# VivaMate AI v2.1
 
 **Multilingual AI-powered viva practice using your own course notes.**
 
@@ -6,7 +6,14 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
-## What's new in v2.0
+## What's new in v2.1
+
+- Public demo limits for uploads, concurrent requests and Sarvam calls, including retries.
+- One-hour public sessions and a deletion option after refreshing the tab.
+- Optional live transcription drafts and a free Render Blueprint with automatic deployments disabled.
+- A mocked public-mode smoke test and a Day 3 Stranger Test guide.
+
+## Multilingual practice features
 
 - Question generation in 11 languages.
 - Improved semantic answer evaluation.
@@ -117,11 +124,44 @@ To check live question generation with the sample notes, run the following separ
 
 For an end-to-end check, play a question, record a Telugu-English answer, inspect the transcript, submit it and compare the feedback with the source. Automated tests alone do not establish transcription or grading quality.
 
+## Day 3 Stranger Test
+
+Use a fresh tab and the included sample. Ask someone unfamiliar with VivaMate for permission to record just the app window. Keep the terminal, personal files and other tabs out of the recording.
+
+Give them one task and let them work unaided. “Try one practice viva with the sample notes and tell me what you would improve in your answer.” Observe whether they can start, answer, revise if prompted, find the source and read the report. Note any help you give. Delete the session together afterward.
+
+For the checkpoint, record who tried it in general terms, whether they needed help, the first point of confusion or surprise, and one specific change tied to that observation. Keep the short recording private pending permission to share. A simulated run cannot establish these results.
+
+For the final demo, rehearse one sample question with playback, a spoken partial answer, transcript review, a revision, the quoted source and the report. If speech fails, type the answer. If AI is unavailable, demonstrate Self-practice and explain that it has no AI scoring.
+
+## Render free demo
+
+The [Blueprint](render.yaml) targets a single free Python web service on `day3/deployment`. Use this for a supervised demonstration with sample notes. Creating a Blueprint can start the first deployment. Wait for deployment approval before doing that.
+
+1. Run the suite above with Python 3.12.13. For the isolated smoke test alone, run `.\.venv\Scripts\python.exe -m unittest -v test_public_demo`. It binds a temporary loopback port, uses a temporary SQLite file and mocks the outbound Sarvam transport. No live key is needed.
+2. After approval, include the guard modules, tests, app changes and Blueprint in the approved Git revision. Check that no secrets, databases, recordings or learner documents are included. Push the reviewed branch only with permission.
+3. In Render, choose **New → Blueprint**, connect `AlphaTinker/vivamate-ai`, select the approved branch and review the root `render.yaml`. If using another branch, change the service's `branch` too. Verify one **Free** instance and no paid resources. Stop if Free is unavailable. Leave automatic deploys off. Review Blueprint sync separately before future infrastructure changes.
+4. Enter `SARVAM_API_KEY` only in Render's secret prompt. The Blueprint uses `sync: false`. For an existing service, set or rotate the secret in its environment settings. Use a dedicated restricted demo key and provider-side spending controls if available. A free host does not include Sarvam credits.
+5. After an approved deploy, check HTTPS, `GET /status` (version 2.1 and key presence only), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
+
+The build installs `requirements.txt`. Uvicorn binds to `0.0.0.0:$PORT` with one worker, a concurrency limit of 12 and a five-second idle keep-alive. Overload can produce 503 even for health probes. Render Free can spin down after 15 idle minutes. Expect a cold start. Restarts, spin-downs and redeployments can erase the ephemeral database and reset all counters.
+
+Official references include [Blueprint fields and secrets](https://render.com/docs/blueprint-spec), [free hosting limits](https://render.com/docs/free), [Python versions](https://render.com/docs/python-version), [port binding](https://render.com/docs/web-services) and [health checks](https://render.com/docs/health-checks).
+
+### Public-mode safeguards and limits
+
+- Keep `PUBLIC_DEMO=1` on the host. Local mode defaults to 0 and skips the guards. The public SQLite path is `VIVAMATE_DB=/tmp/vivamate.db`. Never point it at learner data.
+- `API_DAILY_LIMIT=200` per UTC day, `API_MINUTE_LIMIT=15` per rolling minute and `API_CONCURRENT_LIMIT=3` apply globally within one process. Each outbound attempt counts, including retries, failures, playback and transcription. Zero disables calls. These count requests, not tokens, audio duration or money. Repeated calls or simultaneous submissions can spend the budget. A restart or another worker creates a fresh budget.
+- The app allows 30 requests per rolling minute per observed peer, tracking up to 2,000 peers. GET requests to the homepage and health endpoint are exempt. Uvicorn ignores proxy headers, so people behind the same proxy can share a bucket. Do not trust arbitrary forwarded addresses. Verified proxy configuration or an edge limiter is needed for reliable per-user fairness.
+- Public POST, PUT and PATCH requests share three slots through processing. The request body deadline is 30 seconds. The ceiling is 6,000,000 bytes including multipart overhead, or 32,000 bytes for grading. Existing PDF and WAV limits still apply. PDF extraction is serialized. Compressed PDF expansion and CPU cost can still exhaust a small host.
+- Cross-site browser requests with Fetch Metadata are rejected on API routes. Direct clients can still call the API. Session IDs are bearer credentials. Uvicorn access logs are disabled in the Blueprint and app responses request no caching. Hosting or upstream logs may still capture paths. Never share session URLs.
+- Public sessions expire one hour after creation. Expired records are removed on the next session database access, so rows can remain physically stored while idle. Delete promptly. This is a demo without user accounts, durable quota enforcement or guaranteed secure erasure.
+
 ## Privacy and limitations
 
-Run on localhost. The app has no authentication or rate limiting. AI mode sends selected passages and answers to Sarvam. Speech features send recorded audio or question text. Use only material you are permitted to share.
+Run on localhost. There is no authentication. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. Live drafts are off by default and can add four audio requests per recording. Use only material you are permitted to share.
 
-SQLite retains session data, including source excerpts and portions of answers. Delete the session before refreshing or closing the page. Refreshing can leave a saved session behind. Deleting `practice.db` with the server stopped removes all local sessions.
+SQLite retains session data, including source excerpts and portions of answers. Delete the session before closing the tab. When session storage is available, the tab keeps the session ID so you can delete after a refresh. Progress cannot be resumed. Local sessions have no automatic expiry. Public sessions follow the one-hour policy above.
 
 Treat scores as practice feedback. Semantic grading remains probabilistic. The model may overrate answers, reveal missing information in a follow-up, or drift beyond the original question. Multilingual speech quality requires further live testing. Some deterministic fallback feedback is not yet localized.
 

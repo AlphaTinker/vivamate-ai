@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VivaMate • Oral practice</title>
+<title>VivaMate AI v2.1 • Oral practice</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f4ed;color:#142f32;font:17px/1.55 system-ui;margin:auto;padding:4vw 5vw;max-width:920px}
 header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
@@ -168,6 +168,13 @@ body:not(:has(#landing)) header small{font-size:11px}
 <script>
 const $=id=>document.getElementById(id), app=$('app'), msg=$('msg')
 let session,i,attempt,ctx,mic,timer,busy=false
+// Keep only the deletion handle in this tab, never answers or notes.
+function remember(id){
+ try{
+   if(id)sessionStorage.setItem('vivaSession',id)
+   else sessionStorage.removeItem('vivaSession')
+ }catch{} // Practice still works when browser storage is disabled.
+}
 async function api(url,opts={}){
  const r=await fetch(url,opts)
  if(!r.ok){let d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Request failed. Check input and server.')}
@@ -202,7 +209,7 @@ function home(){
  <fieldset id="languageField"><legend><span class="num">03</span>Viva language</legend><select name="language" id="language" aria-label="Viva language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>Choose the language for AI questions and voice.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
  <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
  <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
- <details><summary>How your data is used</summary>Self-practice stays on this computer. AI viva sends selected text, answers and recordings to Sarvam. Automatic drafts send audio recorded so far every 6 seconds, up to 4 extra requests per recording. Charges may apply. Excerpts and feedback stay on this computer until you delete the session. Avoid sensitive notes.</details>
+ <details><summary>How your data is used</summary>Both modes send uploaded PDFs to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Live drafts optionally send audio recorded so far every 6 seconds. AI session excerpts, answer snippets and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
  </form></div>`
  const form=$('setup'),drop=$('drop'),pdf=$('pdf'),ai=$('ai'),start=$('start'),problem=$('problem')
  let chosen=null,configured=null,touched=false
@@ -210,7 +217,8 @@ function home(){
    const action=ai.checked?'viva':'practice'
    start.textContent='Start '+(chosen?'':'sample ')+action+' →'
    start.disabled=ai.checked && configured===false
-   $('availability').textContent=configured===false?'AI viva needs a Sarvam API key in .env. Restart after adding it.':ai.checked?'AI feedback and transcripts use Sarvam credits.':''
+   $('languageField').disabled=!ai.checked
+   $('availability').textContent=configured===false?'AI unavailable. Choose Self-practice to try the sample.':ai.checked?'AI uses Sarvam credits. Try one sample question without a PDF.':''
    $('filename').textContent=chosen?chosen.name:'Drop a PDF here or browse'
    $('limit').textContent=chosen?'Select another PDF to replace it':'Selectable text · Up to 20 pages · 5 MB'
    $('sample').disabled=!chosen
@@ -249,6 +257,7 @@ function home(){
      start.textContent=ai.checked?'Preparing your viva…':'Preparing questions…'
      try{session=await api('/start',{method:'POST',body:data})}
      catch(err){refresh();problem.textContent=err.message;return}
+     if(session.id)remember(session.id)
      i=0;$('reset').hidden=false
      if(session.mode==='offline')offline();else practice()
      window.scrollTo(0,0)
@@ -358,6 +367,7 @@ function practice(){
  <div id="voice"><label for="answer" id="state" role="status">Your answer</label><span id="clock">28s max</span></div>
  <textarea id="answer" maxlength="2500" rows="4" placeholder="Type here or record your answer…"></textarea>
  <small id="note" role="status"></small>
+ <label><input type="checkbox" id="drafts"> Live drafts while recording (up to 4 extra Sarvam requests)</label>
  <div class="tools">
  <button id="record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span id="recLabel">Record</span></button>
  <div hidden id="wave" aria-hidden="true"></div>
@@ -398,7 +408,7 @@ function practice(){
  report(await api('/report/'+session.id))}
  window.scrollTo(0,0)})
  }
- box.scrollIntoView({behavior:'smooth'})
+ box.scrollIntoView({behavior:'instant'})
  })
 }
 let chunks,node,src,audio,tick,previewTimer,pending
@@ -465,7 +475,8 @@ async function record(){
  const clock=()=>{$('clock').textContent='0:'+String(Math.min(28,Math.floor((performance.now()-start)/1000))).padStart(2,'0')+' / 0:28'}
  clock();tick=setInterval(clock,250);timer=setTimeout(stop,28000)
  mic.getAudioTracks()[0].onended=stop
- previewTimer=setInterval(preview,6000)
+ $('drafts').disabled=true
+ if($('drafts').checked)previewTimer=setInterval(preview,6000)
  }catch(e){
  mic?.getTracks().forEach(t=>t.stop());mic=null;ctx?.close();idleEditor()
  throw Error('Allow microphone access on localhost or type your answer.')}
@@ -473,6 +484,7 @@ async function record(){
 function stop(){
  if(!mic)return
  clearTimeout(timer);clearInterval(tick);clearInterval(previewTimer);pending?.abort();pending=null
+ $('drafts').disabled=false
  $('grade').disabled=$('play').disabled=$('grade').hidden=$('answer').readOnly=$('reset').hidden=false
  mic.getTracks().forEach(t=>t.stop());mic=null;node.onaudioprocess=null;node.disconnect();src.disconnect()
  $('record').classList.remove('on');$('voice').classList.remove('active')
@@ -496,6 +508,22 @@ function stop(){
    }
  })
 }
-$('reset').onclick=()=>run(async()=>{if(session.id)await api('/session/'+session.id,{method:'DELETE'});audio?.pause();previousAnswer='';session=null;$('reset').hidden=true;home();window.scrollTo(0,0)})
-home()
+$('reset').onclick=()=>run(async()=>{
+ if(session.id){
+   if(!confirm('Delete this viva and its saved feedback? This cannot be undone.'))return
+   await api('/session/'+session.id,{method:'DELETE'})
+ }
+ remember(null)
+ audio?.pause();previousAnswer='';session=null;home();window.scrollTo(0,0)
+})
+function boot(){
+ let id
+ try{id=sessionStorage.getItem('vivaSession')}catch{}
+ if(!/^[a-f0-9]{32}$/.test(id))return home()
+ session={id}
+ line(app,'h2','Your previous viva ended when the page reloaded.')
+ line(app,'p','Delete its saved data before starting again. Your answers cannot be resumed.')
+ $('reset').hidden=false
+}
+boot()
 </script></html>

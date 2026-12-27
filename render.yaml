@@ -1,0 +1,28 @@
+﻿services:
+  - type: web
+    name: vivamate-ai
+    runtime: python
+    plan: free
+    branch: day3/deployment
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      python -m uvicorn main:app --host 0.0.0.0 --port $PORT
+      --workers 1 --limit-concurrency 12 --timeout-keep-alive 5
+      --no-proxy-headers --no-access-log
+    healthCheckPath: /status
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.13"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: PUBLIC_DEMO
+        value: "1"
+      - key: API_DAILY_LIMIT
+        value: "200"
+      - key: API_MINUTE_LIMIT
+        value: "15"
+      - key: API_CONCURRENT_LIMIT
+        value: "3"
+      - key: VIVAMATE_DB
+        value: "/tmp/vivamate.db"
