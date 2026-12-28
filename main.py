@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field, ValidationError
 import sarvam
 from languages import LANGUAGES, DEFAULT_LANGUAGE
 from request_guard import RequestGuard
-from reliability import protect_clues, check_gain
+from reliability import protect_clues, check_gain, validate_support, check_examples
 
-app = FastAPI(title="VivaMate • local practice", version="2.4")
+app = FastAPI(title="VivaMate • local practice", version="2.4.1")
 app.add_middleware(RequestGuard)
 
 
@@ -53,13 +53,14 @@ class Question(BaseModel):
     question: str = Field(min_length=8,max_length=450)
     page: int
     quote: str = Field(min_length=12,max_length=800)
+    support: str | None = Field(default=None, max_length=800)
     concepts: list[str] = Field(min_length=2,max_length=5)
 
 class Quiz(BaseModel):
     questions: list[Question]
 
 # Keep the wire schema simple. Validate counts, lengths and actual citations locally.
-FIELDS = {"question":{"type":"string"}, "source_id":{"type":"integer"}, "concepts":{"type":"array","items":{"type":"string"}}}
+FIELDS = {"support":{"type":"string"}, "question":{"type":"string"}, "source_id":{"type":"integer"}, "concepts":{"type":"array","items":{"type":"string"}}}
 QUIZ_SCHEMA = {"type":"object","additionalProperties":False,"required":["questions"],
     "properties":{"questions":{"type":"array","items":{"type":"object","properties":FIELDS,
                   "required":list(FIELDS),"additionalProperties":False}}}}
@@ -109,7 +110,7 @@ def parse_questions(raw,pages,count,sources):
     if isinstance(raw,list):
         raw=[attach_source(q,sources) for q in raw]
     try:
-        items=Quiz.model_validate({"questions":raw}).model_dump()["questions"]
+        items=Quiz.model_validate({"questions":raw}).model_dump(exclude_none=True)["questions"]
     except ValidationError as exc:
         err=exc.errors(include_input=False)[0]
         location=".".join(map(str,err["loc"]))
@@ -127,6 +128,7 @@ def parse_questions(raw,pages,count,sources):
         quote=" ".join(q["quote"].split())
         if len(quote)<12 or quote not in " ".join(pages.get(q["page"],"").split()):
             raise ValueError(f"question {index} has an unverified source passage or page")
+        validate_support(q)
     return items
 
 def generate(pages,count,sample,language=DEFAULT_LANGUAGE):
@@ -135,8 +137,12 @@ def generate(pages,count,sample,language=DEFAULT_LANGUAGE):
     task=f"""Generate exactly {count} different short {LANGUAGES[language]} viva questions from the supplied passages.
     Return an object with a questions array. Each question must be fully answerable from ONE passage.
     Use only keys question (8-450 characters), source_id (exact integer from that passage),
+    support (one exact contiguous clause or sentence of at least 12 characters
+    copied from the selected passage that directly answers the question),
     concepts (2-5 short strings listing only facts required
     to answer the exact question).
+    Check the actor, direction, step and quantity asked about against support.
+    Preserve exact symbols. Exclude facts about other steps, even in the same passage.
     Every required concept must be directly relevant to the question.
     Do not include other facts merely because they appear in the passage.
     A complete answer covering the required concepts must deserve full marks.
@@ -370,6 +376,13 @@ def assess(task,data,require_followup=True):
                     value = raw.get(key)
                     if isinstance(value, str) and len(value) <= 1200 and not feedback_is_empty(value):
                         grade[key] = value.strip()
+                check_examples(grade, data, fields)
+                if fields:
+                    task += (" Recheck the actor, step, formula and operands against support. "
+                             "Correct the English example and independently regrade the learner. "
+                             "Do not award full credit for a conflicting formula.")
+                    names = ", ".join(sorted(fields))
+                    continue
                 if require_followup and score < 10:
                     protect_clues(grade, raw, data)
                 if comparing and "improvement" in raw:
@@ -459,6 +472,12 @@ def grade(sid:str,i:int,a:Attempt, x_invite:str=Header("")):
     source passage, question and required concepts.
 
     QUESTION SCOPE IS THE PRIMARY GRADING BOUNDARY.
+    Identify the actor, direction, step and requested quantity in the original
+    question before grading. Use the verified support clause when present.
+    Do not swap actors or answer a neighboring step from the same passage.
+    Check variables, signs and constants. Copy the relevant formula exactly in
+    English and localized examples, preserving roles and reasoning in translation.
+    Grade independently of the prior score. Improvement is supporting metadata.
     The source is evidence, not a checklist of everything
     the student must mention.
     Required concepts are advisory and must be ignored

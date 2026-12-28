@@ -1,4 +1,4 @@
-# VivaMate AI v2.4
+# VivaMate AI v2.4.1
 
 **Multilingual AI-powered viva practice using your own course notes.**
 
@@ -6,7 +6,7 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
-## What's new in v2.4
+## What's new in v2.4.1
 
 - **Try a sample viva** starts one English TCP question, ignoring custom settings and uploads. **Practice with my notes** expands the custom form on narrow screens and opens the file picker on desktop. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
 - Record up to 28 seconds or type. Review the transcript before submitting. Playback reuses audio in memory per question. Audio is sent once when recording stops.
@@ -30,7 +30,9 @@ For multipart clients, repeat the `file` field and supply one `ranges` string in
 
 ### Retry checks
 
-Identical answers after trimming outer whitespace reuse the grade without another call. SQLite stores a SHA-256 digest and the first 200 characters for comparison. The grader sees the previous excerpt and rubric on changed answers. It must quote evidence for a gain. The server checks the quote and detects simple rewording and formula spacing changes. For older replies without evidence, it looks for new source terms when the earlier excerpt is complete and scored above zero. Lower grades remain possible.
+Identical answers after trimming outer whitespace reuse the grade without another call. SQLite stores a SHA-256 digest and the first 200 characters for comparison. The grader sees the previous excerpt and rubric on changed answers. The grader is asked to quote the improvement. The app normalizes Unicode digits, operators and spacing, then checks the learner's text for new source facts, formula corrections or an expanded explanation even if that quote is unavailable. Repetition and simple paraphrases are checked separately. The app never derives a grade from a formula match. Lower grades remain possible.
+
+Generated questions request an exact supporting clause. The app checks it against the cited passage and checks simple formulas in required concepts and examples. Conflicting translations fall back to English. A suspected grading conflict can use the existing second validation attempt. Persistent invalid feedback leaves the answer editable. These checks cover simple expressions such as a variable plus a constant. They cannot verify all algebra, actor roles or translations.
 
 Direct model-answer leaks trigger the existing validation retry. Suspected partial leaks, including numerical expressions, replace all three clues with general English guidance before saving. These checks can miss indirect paraphrases or suppress useful clues. They cannot establish semantic or mathematical equivalence. A long earlier answer may be truncated for comparison.
 
@@ -178,13 +180,13 @@ For the final demo, rehearse one sample question with playback, a spoken partial
 
 ## Render free demo
 
-The [Blueprint](render.yaml) targets a single free Python web service on `day3/deployment`. For v2.4, merge the reviewed Day 4 changes into that branch or explicitly retarget the service to the tested revision before deploying. Use this for a supervised demonstration with sample notes. Creating a Blueprint can start the first deployment. Wait for deployment approval before doing that.
+The [Blueprint](render.yaml) targets a single free Python web service on `day3/deployment`. For v2.4.1, merge the reviewed Day 4 changes into that branch or explicitly retarget the service to the tested revision before deploying. Use this for a supervised demonstration with sample notes. Creating a Blueprint can start the first deployment. Wait for deployment approval before doing that.
 
 1. Run the suite above with Python 3.12.13. For the isolated smoke test alone, run `.\.venv\Scripts\python.exe -m unittest -v test_public_demo`. It binds a temporary loopback port, uses a temporary SQLite file and mocks the outbound Sarvam transport. No live key is needed.
 2. After approval, include the guard modules, tests, app changes and Blueprint in the approved Git revision. Check that no secrets, databases, recordings or learner documents are included. Push the reviewed branch only with permission.
 3. In Render, choose **New → Blueprint**, connect `AlphaTinker/vivamate-ai`, select the approved branch and review the root `render.yaml`. If using another branch, change the service's `branch` too. Verify one **Free** instance and no paid resources. Stop if Free is unavailable. Leave automatic deploys off. Review Blueprint sync separately before future infrastructure changes.
 4. Enter `SARVAM_API_KEY` only in Render's secret prompt. The Blueprint uses `sync: false`. For an existing service, set or rotate the secret in its environment settings. Use a dedicated restricted demo key and provider-side spending controls if available. A free host does not include Sarvam credits.
-5. After an approved deploy, check HTTPS, `GET /status` (version 2.4, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
+5. After an approved deploy, check HTTPS, `GET /status` (version 2.4.1, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
 
 The build installs `requirements.txt`. Uvicorn binds to `0.0.0.0:$PORT` with one worker, a concurrency limit of 12 and a five-second idle keep-alive. Overload can produce 503 even for health probes. Render Free can spin down after 15 idle minutes. Expect a cold start. Restarts, spin-downs and redeployments can erase the ephemeral database and reset all counters.
 
