@@ -1,4 +1,4 @@
-# VivaMate AI v2.3
+# VivaMate AI v2.4
 
 **Multilingual AI-powered viva practice using your own course notes.**
 
@@ -6,13 +6,33 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
-## What's new in v2.3
+## What's new in v2.4
 
-- **Try a sample viva** starts one English TCP question, ignoring custom settings and PDFs. **Practice with my notes** expands the custom form on narrow screens and opens the PDF picker on desktop. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
+- **Try a sample viva** starts one English TCP question, ignoring custom settings and uploads. **Practice with my notes** expands the custom form on narrow screens and opens the file picker on desktop. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
 - Record up to 28 seconds or type. Review the transcript before submitting. Playback reuses audio in memory per question. Audio is sent once when recording stops.
-- Edit the full first answer for the retry. Recording replaces the editor text. A correct point appears only when the evaluator finds a verbatim answer fragment and awards accuracy credit. After grading, the example uses the requested language when available with English as fallback. Explicit non-answers can show the original source instead.
+- The retry editor starts empty. The first answer stays visible above it. Recording replaces the editor text. A correct point appears only when the evaluator finds a verbatim answer fragment and awards accuracy credit. After grading, the example uses the requested language when available with English as fallback. Explicit non-answers can show the original source instead.
 - The report compares first and final scores, including declines. Use the missed-point self-check to practice without changing the score. Retry scores do not establish learning. Language quality, grading, relevance and indirect answer leaks need human review.
 - The browser keeps only the AI session deletion handle in tab storage. Refresh ends the exercise. Delete before closing the tab. Storage restrictions or closing the tab may lose the handle. Deletion does not remove copies processed by providers.
+
+### Choose study material
+
+Select or drop up to **five files with distinct names, 5.8 MB combined**. Each file has its own range field. Leave it blank for all units or enter a selection like `2, 5-8`. For a 120-page PDF and a slide deck, for example, choose pages `101-110` and slides `3, 7-9`. The total must fit **20 units**. Each document can have up to 500 units. Empty units count toward the limit. At least 80 characters of readable text are required across the selection.
+
+| Format | Citation and extraction |
+| --- | --- |
+| PDF | Original one-based PDF page position. Unlock first and run OCR on scans. |
+| PPTX | Slide position in presentation order. Text only, excluding speaker notes and embedded media. |
+| UTF-8 TXT and DOCX | One-based sections of 3,500 characters after trimming outer whitespace. DOCX uses body text. Sections may split sentences and do not represent printed pages. |
+
+The server keeps the uploaded filename and position with each selected passage. It uses at most 3,500 characters per unit and warns about blank or shortened pages and slides. Layout, equations and diagrams may lose information. Check the excerpt after grading. Questions may cover only some selected files.
+
+For multipart clients, repeat the `file` field and supply one `ranges` string in upload order, separated by semicolons. For example, `101-110;3,7-9` selects the material above. Omit both fields to use the sample.
+
+### Retry checks
+
+Identical answers after trimming outer whitespace reuse the grade without another call. SQLite stores a SHA-256 digest and the first 200 characters for comparison. The grader sees the previous excerpt and rubric on changed answers. It must quote evidence for a gain. The server checks the quote and detects simple rewording and formula spacing changes. For older replies without evidence, it looks for new source terms when the earlier excerpt is complete and scored above zero. Lower grades remain possible.
+
+Direct model-answer leaks trigger the existing validation retry. Suspected partial leaks, including numerical expressions, replace all three clues with general English guidance before saving. These checks can miss indirect paraphrases or suppress useful clues. They cannot establish semantic or mathematical equivalence. A long earlier answer may be truncated for comparison.
 
 ### Optional invitation for AI
 
@@ -60,10 +80,10 @@ playback validation across every language is ongoing.
 ## Try a one-question viva
 
 1. Start the app using the Windows instructions below. For AI practice, configure a Sarvam key.
-2. Leave the PDF field empty to use the included Computer Networks notes. Select English and start an AI session with one question.
+2. Leave the file field empty to use the included Computer Networks notes. Select English and start an AI session with one question.
 3. Read or listen to the question about the final ACK in the TCP handshake. Try a partial answer such as “It confirms the server replied.”
 4. If the answer scores below 10, read the follow-up and try again. Explain what the acknowledgement number tells the server. You can answer in English, an Indian language, or mixed speech.
-5. Compare the final feedback with the quoted passage and page number. Review the session report, then delete the session.
+5. Compare the final feedback with the quoted passage and source location. Review the session report, then delete the session.
 
 For a quick check without an API key, choose Self-practice (no AI). The server creates English fill-in-the-gap cards without AI grading or speech services. You can also try the self-practice endpoint in the [local API docs](http://127.0.0.1:8000/docs) by setting `mode` to `offline` in `POST /start`.
 
@@ -105,7 +125,7 @@ py -3.12 -m venv .venv
 
 The browser interface in `index.html` calls a local FastAPI server. Uvicorn runs the server, Pydantic validates data, and SQLite stores AI sessions in `practice.db`.
 
-1. **Read the notes.** `documents.py` uses PyMuPDF to extract selectable text. It accepts unencrypted PDFs of 1–20 pages up to 5 MB. Each page contributes up to 3,500 characters. Check extraction warnings for skipped or shortened content. Scanned images require OCR before upload.
+1. **Read the notes.** The app serializes extraction. Office archives are read in memory without unpacking to disk or following external relationships. Limits include 1,500 archive entries, 30 MB declared expansion, 2 MB per parsed XML part, 50,000 elements and 128 nesting levels per part. DTDs and entities are rejected.
 2. **Generate questions.** `main.py` assigns IDs to passages and requests 1–5 questions. The server looks up the selected ID to supply the original excerpt and page number. This prevents the model from rewriting the quotation. It cannot guarantee that the passage answers every question.
 3. **Assess the answer.** The grading prompt asks the model to accept supported Indian languages, English, transliteration and mixed-language answers equally. It evaluates the original question's scope and ignores accent, hesitation and grammar. The server sums accuracy (4), coverage (3), logical clarity (2) and terminology (1).
 4. **Review and retry.** A first score below 10 unlocks a follow-up and hint. Model-generated feedback is requested in the selected language. Invalid placeholder feedback triggers regeneration. A perfect score or second attempt reveals the model answer and source. The report lists scores and remaining gaps by question.
@@ -129,6 +149,8 @@ Run the local suite after changes. It covers PDF limits, source matching, malfor
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
 ```
+
+For an optional browser check, install Playwright in a development environment with Chrome available and run `python verify_browser.py`. The script uses headless Chrome at 360×800 and 1440×900, a temporary loopback server, synthetic microphone input and mocked Sarvam calls. Device emulation cannot verify physical microphone quality.
 
 To check live question generation with the sample notes, run the following separately. It uses API credits.
 
@@ -156,13 +178,13 @@ For the final demo, rehearse one sample question with playback, a spoken partial
 
 ## Render free demo
 
-The [Blueprint](render.yaml) targets a single free Python web service on `day3/deployment`. Use this for a supervised demonstration with sample notes. Creating a Blueprint can start the first deployment. Wait for deployment approval before doing that.
+The [Blueprint](render.yaml) targets a single free Python web service on `day3/deployment`. For v2.4, merge the reviewed Day 4 changes into that branch or explicitly retarget the service to the tested revision before deploying. Use this for a supervised demonstration with sample notes. Creating a Blueprint can start the first deployment. Wait for deployment approval before doing that.
 
 1. Run the suite above with Python 3.12.13. For the isolated smoke test alone, run `.\.venv\Scripts\python.exe -m unittest -v test_public_demo`. It binds a temporary loopback port, uses a temporary SQLite file and mocks the outbound Sarvam transport. No live key is needed.
 2. After approval, include the guard modules, tests, app changes and Blueprint in the approved Git revision. Check that no secrets, databases, recordings or learner documents are included. Push the reviewed branch only with permission.
 3. In Render, choose **New → Blueprint**, connect `AlphaTinker/vivamate-ai`, select the approved branch and review the root `render.yaml`. If using another branch, change the service's `branch` too. Verify one **Free** instance and no paid resources. Stop if Free is unavailable. Leave automatic deploys off. Review Blueprint sync separately before future infrastructure changes.
 4. Enter `SARVAM_API_KEY` only in Render's secret prompt. The Blueprint uses `sync: false`. For an existing service, set or rotate the secret in its environment settings. Use a dedicated restricted demo key and provider-side spending controls if available. A free host does not include Sarvam credits.
-5. After an approved deploy, check HTTPS, `GET /status` (version 2.3, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
+5. After an approved deploy, check HTTPS, `GET /status` (version 2.4, configuration and invitation flags), then run the sample in Self-practice. Check AI, playback and recording only with credit approval. Delete the sample session. Suspend the service or revoke the demo key when testing ends.
 
 The build installs `requirements.txt`. Uvicorn binds to `0.0.0.0:$PORT` with one worker, a concurrency limit of 12 and a five-second idle keep-alive. Overload can produce 503 even for health probes. Render Free can spin down after 15 idle minutes. Expect a cold start. Restarts, spin-downs and redeployments can erase the ephemeral database and reset all counters.
 
@@ -173,15 +195,15 @@ Official references include [Blueprint fields and secrets](https://render.com/do
 - Keep `PUBLIC_DEMO=1` on the host. Local mode defaults to 0 and skips request and usage limits. The invitation flag works independently. The public SQLite path is `VIVAMATE_DB=/tmp/vivamate.db`. Never point it at learner data.
 - `API_DAILY_LIMIT=200` per UTC day, `API_MINUTE_LIMIT=15` per rolling minute and `API_CONCURRENT_LIMIT=3` apply globally within one process. Each outbound attempt counts, including retries, failures, playback and transcription. Zero disables calls. These count requests, not tokens, audio duration or money. Repeated calls or simultaneous submissions can spend the budget. A restart or another worker creates a fresh budget.
 - The app allows 30 requests per rolling minute per observed peer, tracking up to 2,000 peers. GET requests to the homepage and health endpoint are exempt. Uvicorn ignores proxy headers, so people behind the same proxy can share a bucket. Do not trust arbitrary forwarded addresses. Verified proxy configuration or an edge limiter is needed for reliable per-user fairness.
-- Public POST, PUT and PATCH requests share three slots through processing. The request body deadline is 30 seconds. The ceiling is 6,000,000 bytes including multipart overhead, or 32,000 bytes for grading. Existing PDF and WAV limits still apply. PDF extraction is serialized. Compressed PDF expansion and CPU cost can still exhaust a small host.
+- Public POST, PUT and PATCH requests share three slots through processing. The request body deadline is 30 seconds. The ceiling is 6,000,000 bytes including multipart overhead, or 32,000 bytes for grading. The material and WAV limits also apply. Document extraction is serialized. Compressed PDF expansion and CPU cost can still exhaust a small host.
 - Cross-site browser requests with Fetch Metadata are rejected on API routes. Direct clients can still call the API. Session IDs are bearer credentials. Uvicorn access logs are disabled in the Blueprint and app responses request no caching. Hosting or upstream logs may still capture paths. Never share session URLs.
 - Public sessions expire one hour after creation. Expired records are removed on the next session database access, so rows can remain physically stored while idle. Delete promptly. This is a demo without user accounts, durable quota enforcement or guaranteed secure erasure.
 
 ## Privacy and limitations
 
-Use localhost for private testing. There are no user accounts. The optional shared invitation only gates AI requests. Both modes upload PDFs to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. The browser requests one transcript per stopped recording. Use only material you are permitted to share.
+Use localhost for private testing. There are no user accounts. The optional shared invitation only gates AI requests. Both modes upload files to the app server. AI mode sends extracted text and answers to Sarvam. Speech features send recorded audio or question text. The browser requests one transcript per stopped recording. Use only material you are permitted to share.
 
-SQLite retains session data, including source excerpts and portions of answers. Delete the session before closing the tab. When session storage is available, the tab keeps the session ID so you can delete after a refresh. Progress cannot be resumed. Local sessions have no automatic expiry. Public sessions follow the one-hour policy above.
+SQLite retains session data, including filenames, source excerpts, answer digests and portions of answers. Delete the session before closing the tab. When session storage is available, the tab keeps the session ID so you can delete after a refresh. Progress cannot be resumed. Local sessions have no automatic expiry. Public sessions follow the one-hour policy above.
 
 Treat scores as practice feedback. Semantic grading remains probabilistic. The model may overrate answers, reveal missing information in a follow-up, or drift beyond the original question. Multilingual speech quality requires further live testing. Some deterministic fallback feedback is not yet localized.
 

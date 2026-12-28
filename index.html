@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VivaMate AI v2.3 • Oral practice</title>
+<title>VivaMate AI v2.4 • Oral practice</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f4ed;color:#142f32;font:17px/1.55 system-ui;margin:auto;padding:4vw 5vw;max-width:920px}
 header,footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
@@ -71,6 +71,7 @@ body:has(#landing) footer{border-top:1px solid #cbd8d1;padding-top:15px}
 #setup label:focus-within,#setup button:focus-visible{outline:3px solid #ba762b;outline-offset:3px}
 #drop{border:1.5px dashed #99b4a8;border-radius:13px;background:#fafbf8;display:block;padding:16px 10px;text-align:center;overflow-wrap:anywhere}
 #drop strong{display:flex;justify-content:center;align-items:center;gap:8px;color:#135b51}
+#ranges label{display:block;overflow-wrap:anywhere;margin-top:12px;font-size:14px}#ranges input{display:block;width:100%;font-size:16px}article,small,b{overflow-wrap:anywhere}
 #drop small{margin-top:3px}
 #setup .sr{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0}
 #setup button{margin:0}
@@ -259,7 +260,7 @@ function home(){
  <div id="intro"><svg viewBox="0 0 150 60" aria-hidden="true">${bars.map((h,n)=>'<rect x="'+(n*7)+'" y="'+(30-h/2)+'" width="4" height="'+h+'" rx="2" fill="'+(n===11?'#c2783c':'currentColor')+'"/>').join('')}</svg>
  <h1>Can you explain it <br><em>in your own words?</em></h1>
  <p>Answer AI questions in English, Telugu or a mix. Speak or type in your own words.</p>
- <small>This server receives PDFs. AI sends text, answers and audio to Sarvam. Avoid sensitive material. Delete your session before leaving.</small>
+ <small>This server receives files. AI sends text, answers and audio to Sarvam. Avoid sensitive material. Delete your session before leaving.</small>
  <label id="inviteBox" hidden>Demo invitation<input type="password" autocomplete="off" id="invite" maxlength="128"></label>
  <button id="quick" disabled>Try a sample viva</button>
  <small>TCP · 1 English question · No upload</small>
@@ -273,13 +274,14 @@ function home(){
  <label><input type="radio" name="mode" id="local" value="offline"><strong>${icon('M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1z M12 5v15')}Self-practice · no AI</strong><small>English fill-in-the-blank exercises</small></label>
  </div></fieldset>
  <div><div class="heading"><span class="num">02</span>Study material</div>
- <label id="drop"><input type="file" class="sr" accept=".pdf,application/pdf" id="pdf">
+ <label id="drop"><input type="file" class="sr" multiple accept=".pdf,.txt,.docx,.pptx" id="pdf">
  <strong>${icon('M12 16V3 M7 8l5-5 5 5 M3 15v4q0 2 2 2h14q2 0 2-2v-4')}<span id="filename"></span></strong><small id="limit"></small></label>
+ <div id="ranges"></div>
  <button id="sample" type="button"></button></div>
  <fieldset id="languageField"><legend><span class="num">03</span>Question language</legend><select name="language" id="language" aria-label="Question language" style="width:100%"><option value="en-IN">English</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option><option value="bn-IN">Bengali</option><option value="mr-IN">Marathi</option><option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option><option value="od-IN">Odia</option></select><small>For custom questions and voice. Answer in any supported language.</small></fieldset><fieldset><legend><span class="num">04</span>Number of questions</legend>
  <div class="counts">${[1,3,5].map(n=>'<label><input class="sr" type="radio" name="count" value="'+n+'" '+(n===1?'checked':'')+'>'+n+'</label>').join('')}</div></fieldset>
  <div><p role="alert" id="problem"></p><button id="start" type="submit">Start practice →</button></div>
- <details><summary>How your data is used</summary>Both modes send uploaded PDFs to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Audio is sent once when you stop recording. AI session excerpts, answer snippets and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
+ <details><summary>How your data is used</summary>Both modes send uploaded files to the app server. Self-practice skips Sarvam. AI viva sends extracted text, answers and recordings to Sarvam. Audio is sent once when you stop recording. AI session filenames, excerpts, answer snippets, answer hashes and feedback remain on the app server until deleted. Delete before closing this tab. Avoid sensitive material.</details>
  </form></div>`
  const form=$('setup'),drop=$('drop'),pdf=$('pdf'),ai=$('ai'),start=$('start'),problem=$('problem')
  let chosen=null,configured=null,locked=false
@@ -295,10 +297,10 @@ function home(){
    $('languageField').disabled=!ai.checked
    $('fallback').hidden=true
    $('availability').textContent=configured===null?'Checking AI availability…':configured===false?'AI unavailable. The sample uses self-practice.':ai.checked?'AI uses Sarvam credits.':''
-   $('filename').textContent=chosen?chosen.name:'Drop a PDF here or browse'
-   $('limit').textContent=chosen?'Select another PDF to replace it':'Selectable text · Up to 20 pages · 5 MB'
+   $('filename').textContent=chosen?chosen.length+' selected · Browse to replace':'Drop files here or browse'
+   $('limit').textContent='PDF, TXT, DOCX, PPTX · 5 files · 5.8 MB total · Select up to 20 pages, slides or sections combined'
    $('sample').disabled=!chosen
-   $('sample').textContent=chosen?'Remove PDF and use the TCP sample':'Using the TCP sample until you add a PDF.'
+   $('sample').textContent=chosen?'Remove files and use the TCP sample':'Using the TCP sample until you add files.'
  }
  refresh()
  form.onchange=e=>{if(e.target.name==='mode'){refresh()}}
@@ -310,18 +312,30 @@ function home(){
  }).catch(()=>{if(form.isConnected){configured=false;refresh()}})
  function select(files){
    if(!files.length)return
-   const file=files[0]
    pdf.value=''
-   if(files.length!==1 || !/\.pdf$/i.test(file.name) || !file.size || file.size>5000000){
-     problem.textContent='Choose one non-empty PDF up to 5 MB.';return
+   if(files.length>5 || files.some(f=>!/\.(pdf|txt|docx|pptx)$/i.test(f.name) || !f.size) ||
+      files.reduce((n,f)=>n+f.size,0)>5800000){
+     problem.textContent='Choose up to five non-empty PDF, TXT, DOCX or PPTX files totaling at most 5.8 MB.'
+     return
    }
-   problem.textContent='';chosen=file;refresh()
+   problem.textContent='';chosen=files
+   const ranges=$('ranges')
+   ranges.replaceChildren()
+   for(const f of files){
+     const unit=/\.pdf$/i.test(f.name)?'Pages':/\.pptx$/i.test(f.name)?'Slides':'Sections (3,500 characters each)'
+     const label=line(ranges,'label',f.name+' · '+unit)
+     const input=document.createElement('input')
+     input.maxLength=95
+     input.placeholder='All, or select e.g. 1, 3-5'
+     label.append(input)
+   }
+   refresh()
  }
  pdf.onchange=()=>select(Array.from(pdf.files))
  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
  drop.ondragleave=()=>drop.classList.remove('over')
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');select(Array.from(e.dataTransfer.files))}
- $('sample').onclick=()=>{chosen=null;problem.textContent='';refresh()}
+ $('sample').onclick=()=>{chosen=null;$('ranges').replaceChildren();problem.textContent='';refresh()}
  layoutSetup()
  $('notes').onclick=()=>{
    if(!compact.matches){drop.scrollIntoView({block:'center'});pdf.focus();pdf.click();return}
@@ -346,7 +360,10 @@ function home(){
      const data=new FormData(form)
      if(self)data.set('mode','offline')
      if(quick){data.set('count','1');data.set('language','en-IN')}
-     else if(chosen)data.append('file',chosen)
+     else if(chosen){
+       for(const file of chosen)data.append('file',file)
+       data.set('ranges',Array.from($('ranges').querySelectorAll('input'),el=>el.value.trim()).join(';'))
+     }
      problem.textContent='';msg.textContent='Preparing questions…'
      start.textContent=ai.checked?'Preparing your viva…':'Preparing questions…'
      try{session=await api('/start',{method:'POST',body:data})}
@@ -363,7 +380,7 @@ function home(){
  }
 }
 function sourceInfo(){
- line(app,'small',[session.pages+(session.pages===1?' page':' pages')+' processed',...session.warnings].join(' · '))
+ line(app,'small',[session.pages+(session.pages===1?' selection':' selections')+' processed',...session.warnings].join(' · '))
 }
 function progress(host,index,count,name){
  const top=line(host,'div','');top.className='topline'
@@ -430,7 +447,7 @@ function report(rows){
    })
    const last=history.at(-1)
    example(info,last)
-   fold(info,'Source · Page '+last.page,last.quote)
+   fold(info,'Source · '+citation(last),last.quote)
  })
  function review(k){
    const n=practiceIds[k],g=session.results[n].at(-1)
@@ -442,7 +459,7 @@ function report(rows){
    $('show').onclick=()=>{
      $('show').remove()
      const area=app.querySelector('.replay')
-     example(area,g);fold(area,'Source · Page '+g.page,g.quote)
+     example(area,g);fold(area,'Source · '+citation(g),g.quote)
      const next=k+1<practiceIds.length
      line(area,'button',next?'Next question →':'Finish review →').onclick=()=>next?review(k+1):report(rows)
    }
@@ -462,7 +479,7 @@ function offline(){
  reveal.onclick=()=>{
  reveal.remove()
  let box=line(area,'article','')
- line(box,'b',card.term+' · Page '+card.page)
+ line(box,'b',card.term+' · '+citation(card))
  line(box,'p',card.quote)
  line(box,'small','Compare your explanation to the original. No AI score was generated.')
  line(area,'button',i+1<session.cards.length?'Next question →':'Finish self-check').onclick=()=>{
@@ -471,6 +488,7 @@ function offline(){
  }
  sourceInfo();focusHeading()
 }
+function citation(row){return (row.filename?row.filename+' · ':'')+(row.unit||'Page')+' '+row.page}
 function practice(){
  attempt=1
  app.innerHTML=`<div id="step"></div><h2 id="question"></h2><button id="play" class="alt"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Listen to question</button>
@@ -516,7 +534,7 @@ function practice(){
  $('answer').placeholder='Answer the original question again and include the follow-up…'
  }else{
  $('input').hidden=true;example(box,g);let details=line(box,'details','')
- line(details,'summary','Source · Page '+g.page);line(details,'p',g.quote)
+ line(details,'summary','Source · '+citation(g));line(details,'p',g.quote)
  let actions=line(box,'div','');actions.className='actions'
  line(actions,'button',i+1<session.questions.length?'Next question →':'View report →').onclick=()=>run(async()=>{
  audio?.pause();if(i+1<session.questions.length){i++;practice()}else{

@@ -2,7 +2,8 @@ import io, json, sqlite3, uuid, wave, hashlib
 from contextlib import closing
 from pathlib import Path
 from documents import extract, recall
-from typing import Literal
+from typing import Annotated, Literal
+from fastapi import File
 import os
 import threading
 import secrets
@@ -12,8 +13,9 @@ from pydantic import BaseModel, Field, ValidationError
 import sarvam
 from languages import LANGUAGES, DEFAULT_LANGUAGE
 from request_guard import RequestGuard
+from reliability import protect_clues, check_gain
 
-app = FastAPI(title="VivaMate • local practice", version="2.3")
+app = FastAPI(title="VivaMate • local practice", version="2.4")
 app.add_middleware(RequestGuard)
 
 
@@ -21,7 +23,7 @@ def public_demo():
     return os.getenv("PUBLIC_DEMO") == "1"
 
 DB = os.getenv("VIVAMATE_DB", "demo.db" if public_demo() else "practice.db")
-pdf_lock = threading.Lock()
+extraction_lock = threading.Lock()
 
 def database():
     db = sqlite3.connect(DB,timeout=8)
@@ -80,7 +82,7 @@ def passages_for(pages):
                 sources[len(sources)+1]=(page,chunk)
             text=text[end:].lstrip()
     if not sources:
-        raise HTTPException(422,"No readable passages. Use a text PDF.")
+        raise HTTPException(422,"No readable passages. Choose material with selectable text.")
     return sources
 
 def attach_source(row,sources):
@@ -198,18 +200,23 @@ def status():
             "configured": ready and (not invitation_required() or bool(invite_code()))}
 
 @app.post("/start")
-def start(count:int=Form(1,ge=1,le=5), file:UploadFile|None=None,
+def start(count:int=Form(1,ge=1,le=5), file:Annotated[list[UploadFile] | None, File()]=None,
+          ranges:Annotated[str, Form(max_length=500)]="",
           mode:Literal["sarvam","offline"]=Form("sarvam"),
           language:str=Form(DEFAULT_LANGUAGE), x_invite:str=Header("")):
     if mode == "sarvam":
         authorize(x_invite)
     if language not in LANGUAGES:
         raise HTTPException(422,"Unsupported language.")
-    with pdf_lock:
-        pages,warnings=extract(file)
+    with extraction_lock:
+        pages,warnings,locations=extract(file, ranges)
+    rows = recall(pages,count) if mode=="offline" else generate(pages,count,not file,language)
+    for row in rows:
+        if locations:
+            row.update(locations[row["page"]])
     if mode=="offline":
-        return {"mode":mode,"cards":recall(pages,count),"warnings":warnings,"pages":len(pages)}
-    qs=generate(pages,count,file is None,language)
+        return {"mode":mode,"cards":rows,"warnings":warnings,"pages":len(pages)}
+    qs=rows
     for q in qs:
         q["language"]=language
     sid = uuid.uuid4().hex
@@ -274,6 +281,12 @@ def assess(task,data,require_followup=True):
     # Constrain the response format and separately enforce numeric bounds locally.
     properties={name:{"type":field["type"]} for name,field in Grade.model_json_schema()["properties"].items()}
     properties.update(strength={"type":"string"}, localized={"type":"string"})
+    comparing = "prior_attempt" in data
+    if comparing:
+        properties["improvement"] = {"type":"string"}
+        task += (" In improvement, quote the exact new words demonstrating a corrected fact, "
+                 "new concept or clearer reasoning. For a paraphrase, translation, repetition "
+                 "or equivalent formula write None and do not increase any score.")
     schema={"type":"object","properties":properties,"required":list(properties),"additionalProperties":False}
     task += " Return one flat JSON object with exactly these keys: "+", ".join(properties)+". Never use null."
     if require_followup:
@@ -357,6 +370,10 @@ def assess(task,data,require_followup=True):
                     value = raw.get(key)
                     if isinstance(value, str) and len(value) <= 1200 and not feedback_is_empty(value):
                         grade[key] = value.strip()
+                if require_followup and score < 10:
+                    protect_clues(grade, raw, data)
+                if comparing and "improvement" in raw:
+                    grade["improvement"] = raw["improvement"]
                 return grade
             if require_followup:
                 task += (
@@ -537,7 +554,7 @@ def grade(sid:str,i:int,a:Attempt, x_invite:str=Header("")):
         result = assess(
             task,
             dict(
-                reference={k:x for k,x in q.items() if k!="history"},
+                reference={k:x for k,x in q.items() if k not in ("history", "filename")},
                 answer=a.text,
                 **({"prior_attempt": {"excerpt": previous.get("evidence", ""),
                     "rubric": {k: previous[k] for k in ("correct", "complete", "clear", "terms")}}} if previous else {}),
@@ -545,6 +562,7 @@ def grade(sid:str,i:int,a:Attempt, x_invite:str=Header("")):
             require_followup=(a.attempt == 1),
         )
 
+    check_gain(result, previous, a.text, q)
     # Clarity and terminology cannot earn credit independently
     # when no technically correct knowledge is demonstrated.
     if not result["correct"] or result.get("strength", "") not in a.text:
@@ -559,7 +577,7 @@ def grade(sid:str,i:int,a:Attempt, x_invite:str=Header("")):
     result["score"]=sum(result[k] for k in ("correct","complete","clear","terms"))
     if result["score"]==10:
         result.update(missing="None",probe="",hint="")
-    history.append(dict(result, answer_digest=digest))
+    history.append(dict(result, answer_digest=digest, truncated=len(a.text.strip()) > 200))
     with closing(database()) as db, db:
         if not db.execute("UPDATE sessions SET data=?, version=version+1 WHERE id=? AND version=?",
                           (json.dumps(qs),sid,v)).rowcount:
@@ -568,7 +586,7 @@ def grade(sid:str,i:int,a:Attempt, x_invite:str=Header("")):
         result.pop("english")
         result.pop("localized", None)
     else:
-        result.update(page=q["page"],quote=q["quote"])
+        result.update({k:q[k] for k in ("page","quote","filename","unit") if k in q})
     return result
 
 @app.get("/report/{sid}")
