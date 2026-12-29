@@ -6,6 +6,32 @@ A student might know how TCP works but struggle to explain the last ACK aloud. V
 
 **Harshavardhan Irigineni** · [AlphaTinker](https://github.com/AlphaTinker) · Sarvam Year-End Hackathon · Learn a New Skill
 
+## Hackathon submission and validation
+
+- [Public application](https://vivamate-ai-51bk.onrender.com) · [Final demonstration (typed-answer workflow)](https://youtube.com/shorts/qcLQ2hy-qvo)
+- Release: [v2.4.1 application revision](https://github.com/AlphaTinker/vivamate-ai/commit/cbba2fa366a02547b6fe8c1cfbcc8665d678989f) on `day3/deployment`.
+- Track: Learn a New Skill. Practice with source-grounded questions, answer revision and multilingual speech support.
+
+### Reproduce the demonstration
+
+1. Open the public application. If the free host is asleep, allow it to start. Use only non-sensitive course notes or the included TCP sample.
+2. For the AI workflow, choose one question and a language, then start the viva. If necessary, supply an authorized invitation privately. The sample shortcut starts an English question.
+3. Try an incomplete answer, review the feedback, and revise with the missing technical knowledge. The retry field starts empty. For spoken input, review and correct the transcript before grading.
+4. Check the rubric, example, source location and report. Delete the session when finished. If AI is unavailable, use Self-practice (no AI) to explore the upload and recall workflow.
+
+### Recorded validation (December 29, 2026)
+
+| Check | Evidence and limits |
+| --- | --- |
+| Automated regression | Developer-reported 102/102 tests passed for v2.4.1; evaluator regression fixtures use mocked responses. |
+| Browser and security | Developer-reported mobile/desktop browser checks, Bandit and dependency audit passed. Browser emulation does not establish physical speech quality. |
+| Live typed grading | A Telugu TCP handshake question received 2/10 for a prepared partial English answer and 10/10 for a prepared complete answer specifying server sequence y and acknowledgment x + 1. This is one scripted functional test, not evidence of learning gains. |
+| Live voice | Separate Telugu-English self-tests revealed technical transcription substitutions and unchanged retry scores. Review transcripts before submission; grading can remain inconsistent. |
+| User testing | Independent stranger-test completion is not established by the available self-test reports. |
+| Language coverage | Eleven question-language options (English plus ten Indian languages); full end-to-end quality across all languages is not established. |
+
+The final video demonstrates typed input, not a successful spoken-answer score improvement. These results are reported from development and self-testing, not independent certification. See Privacy and limitations below.
+
 ## What's new in v2.4.1
 
 - **Try a sample viva** starts one English TCP question, ignoring custom settings and uploads. **Practice with my notes** expands the custom form on narrow screens and opens the file picker on desktop. Choose 1, 3 or 5 questions and a question language in the form. No answer-language selection is needed.
@@ -94,7 +120,7 @@ For a quick check without an API key, choose Self-practice (no AI). The server c
 Install Git and Python 3.12 with the Windows Python launcher, or use Git and uv. Run in PowerShell.
 
 ```powershell
-git clone https://github.com/AlphaTinker/vivamate-ai.git
+git clone --branch day3/deployment https://github.com/AlphaTinker/vivamate-ai.git
 Set-Location vivamate-ai
 .\Start.cmd
 ```
